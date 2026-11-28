@@ -231,36 +231,31 @@ export default function App() {
   useEffect(() => {
     let unsubProfile = null;
     let active = true;
+    const activePlayerId = profile.playerId || guest.playerId;
 
     (async () => {
       try {
-        await ensureUserProfile(guest.playerId, guest.username || 'PiUser');
+        await ensureUserProfile(activePlayerId, profile.pioneerName || guest.username || 'PiUser');
       } catch (_err) {
         // Offline fallback
       }
 
       unsubProfile = observeUserProfile(
-        guest.playerId,
+        activePlayerId,
         (doc) => {
           if (!active || !doc) return;
           const storedName = String(doc.username || doc.pioneerName || guest.username || 'PiUser').trim();
           const isFounder =
             storedName.toLowerCase() === FOUNDER_PI_USERNAME.toLowerCase() ||
-            guest.playerId === FOUNDER_PLAYER_ID;
+            activePlayerId === FOUNDER_PLAYER_ID;
           const rawChips = Number(doc.chipsBalance ?? STARTING_CHIPS);
           const effectiveChips =
             isFounder && rawChips < FOUNDER_DEFAULT_CHIPS ? FOUNDER_DEFAULT_CHIPS : rawChips;
 
-          if (isFounder && rawChips < FOUNDER_DEFAULT_CHIPS) {
-            updateUserProfileFields(guest.playerId, {
-              chipsBalance: FOUNDER_DEFAULT_CHIPS,
-            }).catch(() => {});
-          }
-
           soundEffects.enabled = doc.soundEnabled !== false;
           setProfile((prev) => ({
             ...prev,
-            playerId: guest.playerId,
+            playerId: activePlayerId,
             pioneerName: prev.isPiVerified ? prev.pioneerName : storedName,
             chipsBalance: effectiveChips,
             handsPlayed: Number(doc.handsPlayed || 0),
@@ -272,7 +267,17 @@ export default function App() {
         },
         () => {}
       );
+    })();
 
+    return () => {
+      active = false;
+      if (unsubProfile) unsubProfile();
+    };
+  }, [profile.playerId, guest.playerId, guest.username]);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
       try {
         const piResult = await authenticateWithPi();
         if (active && piResult?.isPiAuthenticated && piResult?.username) {
@@ -282,12 +287,10 @@ export default function App() {
         // Do not block lobby if Pi auth fails on initial load; user can tap Connect Pi Wallet
       }
     })();
-
     return () => {
       active = false;
-      if (unsubProfile) unsubProfile();
     };
-  }, [guest.playerId, guest.username]);
+  }, []);
 
   useEffect(() => {
     if (screen === 'LOBBY' && profile.chipsBalance < LOW_CHIPS_THRESHOLD) {
@@ -442,7 +445,6 @@ export default function App() {
     }));
 
     updateUserProfileFields(profile.playerId, {
-      chipsBalance: mySeat.chips,
       handsPlayed: nextPlayed,
       handsWon: nextWon
     }).catch(() => {});
@@ -657,31 +659,31 @@ export default function App() {
   };
 
   const handleGiftChips = async (recipientInput, amount) => {
-  if (isAdRunning || isPiPayBusy) return;
-  setRefillStatusMessage('Sending chips to friend...');
-  try {
-    const res = await callChipsApi({
-      action: 'gift_transfer',
-      targetUid: profile.playerId,
-      recipientInput,
-      amount
-    });
-    const nextBalance = Number(res.chipsBalance);
-    setProfile((prev) => ({ ...prev, chipsBalance: nextBalance }));
-    if (tableState && Array.isArray(tableState.players)) {
-      const updatedPlayers = tableState.players.map((p) =>
-        p.id === profile.playerId ? { ...p, chips: nextBalance } : p
+    if (isAdRunning || isPiPayBusy) return;
+    setRefillStatusMessage('Sending chips to friend...');
+    try {
+      const res = await callChipsApi({
+        action: 'gift_transfer',
+        targetUid: profile.playerId,
+        recipientInput,
+        amount
+      });
+      const nextBalance = Number(res.chipsBalance);
+      setProfile((prev) => ({ ...prev, chipsBalance: nextBalance }));
+      if (tableState && Array.isArray(tableState.players)) {
+        const updatedPlayers = tableState.players.map((p) =>
+          p.id === profile.playerId ? { ...p, chips: nextBalance } : p
+        );
+        setTableState((prev) => (prev ? { ...prev, players: updatedPlayers } : prev));
+      }
+      setRefillStatusMessage(
+        `Sent ${Number(res.amount).toLocaleString('en-US')} Play Chips to ${formatVisiblePiUsername(res.recipientName)}!`
       );
-      setTableState((prev) => (prev ? { ...prev, players: updatedPlayers } : prev));
+    } catch (err) {
+      setRefillStatusMessage(err?.message || 'Failed to send chips.');
+      throw err;
     }
-    setRefillStatusMessage(
-      `Sent ${Number(res.amount).toLocaleString('en-US')} Play Chips to ${formatVisiblePiUsername(res.recipientName)}!`
-    );
-  } catch (err) {
-    setRefillStatusMessage(err?.message || 'Failed to send chips.');
-    throw err;
-  }
-};
+  };
 
   const handleEnterTable = async () => {
     setCloudMessage(null);
@@ -892,8 +894,9 @@ export default function App() {
                 <div style={{ minWidth: 0 }}>
                   <div className="balance-label">@{visibleUsername} • Cloud Play Chips</div>
                   <div className="balance-value">
-  {profile.hideBalance ? '••••••' : profile.chipsBalance.toLocaleString('en-US')}
-</div>
+                    {profile.hideBalance ? '••••••' : profile.chipsBalance.toLocaleString('en-US')}
+                  </div>
+                </div>
               </div>
               <div className="balance-right">
                 <div className="won-badge">

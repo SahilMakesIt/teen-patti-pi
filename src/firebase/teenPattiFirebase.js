@@ -599,3 +599,24 @@ export async function giftChipsToFriend(senderUid, recipientInput, rawAmount) {
 
   return { newSenderBalance, recipientName, amount };
 }
+export async function callChipsApi(payload) {
+  await ensureFirebaseAuth();
+  const user = auth.currentUser;
+  if (!user) {
+    throw new Error('Firebase authentication required');
+  }
+  const idToken = await user.getIdToken();
+  const response = await fetch('/api/chips', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${idToken}`
+    },
+    body: JSON.stringify(payload)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data?.ok) {
+    throw new Error(data?.error || 'Chip transaction failed');
+  }
+  return data;
+}

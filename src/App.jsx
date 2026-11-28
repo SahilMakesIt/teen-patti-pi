@@ -666,7 +666,6 @@ export default function App() {
       const lowerInput = cleanInput.toLowerCase();
       const giftNum = Math.floor(Number(amount));
 
-      // Check if the recipient is currently seated at the active table
       let matchedSeat = null;
       if (tableState && Array.isArray(tableState.players)) {
         matchedSeat = tableState.players.find((p) => {
@@ -683,7 +682,6 @@ export default function App() {
         }) || null;
       }
 
-      // Pass the exact seated userId if found at the table so Firestore credits the active account
       const targetRecipient = matchedSeat ? matchedSeat.id : cleanInput;
       const res = await giftChipsToFriend(profile.playerId, targetRecipient, giftNum);
 
@@ -702,10 +700,11 @@ export default function App() {
           const sName = String(p.name || '').trim().toLowerCase();
           if (
             (matchedSeat && p.id === matchedSeat.id) ||
+            (res.recipientUid && p.id === res.recipientUid) ||
             sId === lowerInput ||
             (resolvedLower && (sFull === resolvedLower || sName === formatVisiblePiUsername(resolvedLower).toLowerCase()))
           ) {
-            updatedReceiverSeat = { ...p, chips: Number(p.chips || 0) + Number(res.amount) };
+            updatedReceiverSeat = { ...p, chips: Number(res.newRecipientBalance ?? (Number(p.chips || 0) + Number(res.amount))) };
             return updatedReceiverSeat;
           }
           return p;
@@ -734,7 +733,6 @@ export default function App() {
       throw err;
     }
   };
-
   const handleEnterTable = async () => {
     setCloudMessage(null);
     persistedHandRef.current = 0;

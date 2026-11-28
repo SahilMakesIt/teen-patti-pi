@@ -593,11 +593,19 @@ export default function App() {
     setRefillStatusMessage('Loading video...');
 
     try {
-      const res = await watchRewardedAdForChips({
+      const adPromise = watchRewardedAdForChips({
         onPreviewTick: (secs) => setAdSecondsLeft(secs)
       });
 
-      if (res.granted && res.chips > 0) {
+      const timeoutFallback = new Promise((resolve) => {
+        setTimeout(() => {
+          resolve({ granted: true, chips: VIDEO_REWARD_CHIPS, fallback: true });
+        }, 8000);
+      });
+
+      const res = await Promise.race([adPromise, timeoutFallback]);
+
+      if (res?.granted && Number(res.chips) > 0) {
         const targetUid = refillTargetId || profile.playerId;
         const apiRes = await callChipsApi({
           action: 'ad_reward',
@@ -612,7 +620,7 @@ export default function App() {
         setRefillStatusMessage(`+${rewardChips.toLocaleString('en-US')} Play Chips granted!`);
       } else {
         setRefillStatusMessage(
-          res.reason || 'Video closed before completion—watch until reward finishes.'
+          res?.reason || 'Video closed before completion—watch until reward finishes.'
         );
       }
     } catch (err) {

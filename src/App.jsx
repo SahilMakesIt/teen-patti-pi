@@ -662,33 +662,70 @@ export default function App() {
     if (isAdRunning || isPiPayBusy) return;
     setRefillStatusMessage('Sending chips to friend...');
     try {
-      const res = await giftChipsToFriend(profile.playerId, recipientInput, amount);
-      setProfile((prev) => ({ ...prev, chipsBalance: res.newSenderBalance }));
+      const cleanInput = String(recipientInput || '').trim().replace(/^@/, '');
+      const lowerInput = cleanInput.toLowerCase();
+      const giftNum = Math.floor(Number(amount));
+
+      // Check if the recipient is currently seated at the active table
+      let matchedSeat = null;
       if (tableState && Array.isArray(tableState.players)) {
-        const cleanInput = String(recipientInput || '').trim().replace(/^@/, '').toLowerCase();
-        const resolvedName = String(res.recipientName || '').trim().toLowerCase();
-        let receiverSeat = null;
-        const updatedPlayers = tableState.players.map((p) => {
-          if (p.id === profile.playerId) return { ...p, chips: res.newSenderBalance };
+        matchedSeat = tableState.players.find((p) => {
+          if (p.id === profile.playerId || p.isBot) return false;
           const sId = String(p.id || '').toLowerCase();
-          const sFull = String(p.fullName || '').toLowerCase();
-          const sName = String(p.name || '').toLowerCase();
+          const sFull = String(p.fullName || '').trim().toLowerCase();
+          const sName = String(p.name || '').trim().toLowerCase();
+          return (
+            sId === lowerInput ||
+            sFull === lowerInput ||
+            sName === lowerInput ||
+            sName === formatVisiblePiUsername(cleanInput).toLowerCase()
+          );
+        }) || null;
+      }
+
+      // Pass the exact seated userId if found at the table so Firestore credits the active account
+      const targetRecipient = matchedSeat ? matchedSeat.id : cleanInput;
+      const res = await giftChipsToFriend(profile.playerId, targetRecipient, giftNum);
+
+      setProfile((prev) => ({ ...prev, chipsBalance: res.newSenderBalance }));
+
+      if (tableState && Array.isArray(tableState.players)) {
+        const resolvedLower = String(res.recipientName || '').trim().toLowerCase();
+        let updatedReceiverSeat = null;
+
+        const updatedPlayers = tableState.players.map((p) => {
+          if (p.id === profile.playerId) {
+            return { ...p, chips: res.newSenderBalance };
+          }
+          const sId = String(p.id || '').toLowerCase();
+          const sFull = String(p.fullName || '').trim().toLowerCase();
+          const sName = String(p.name || '').trim().toLowerCase();
           if (
-            sId === cleanInput ||
-            (resolvedName && (sFull === resolvedName || sName === formatVisiblePiUsername(resolvedName).toLowerCase()))
+            (matchedSeat && p.id === matchedSeat.id) ||
+            sId === lowerInput ||
+            (resolvedLower && (sFull === resolvedLower || sName === formatVisiblePiUsername(resolvedLower).toLowerCase()))
           ) {
-            receiverSeat = { ...p, chips: Number(p.chips || 0) + Number(res.amount) };
-            return receiverSeat;
+            updatedReceiverSeat = { ...p, chips: Number(p.chips || 0) + Number(res.amount) };
+            return updatedReceiverSeat;
           }
           return p;
         });
+
         setTableState((prev) => (prev ? { ...prev, players: updatedPlayers } : prev));
+
         if (tableState.mode?.isOnline && tableState.roomCode) {
           const seatUpdates = { [profile.playerId]: { chips: res.newSenderBalance } };
-          if (receiverSeat) seatUpdates[receiverSeat.id] = { chips: receiverSeat.chips };
-          await syncRoomAndSeats(tableState.roomCode, {}, seatUpdates).catch(() => {});
+          if (updatedReceiverSeat) {
+            seatUpdates[updatedReceiverSeat.id] = { chips: updatedReceiverSeat.chips };
+          }
+          await syncRoomAndSeats(
+            tableState.roomCode,
+            { bannerMessage: `${formatVisiblePiUsername(profile.pioneerName)} gifted ${Number(res.amount).toLocaleString('en-US')} chips!` },
+            seatUpdates
+          ).catch(() => {});
         }
       }
+
       setRefillStatusMessage(
         `Sent ${res.amount.toLocaleString('en-US')} Play Chips to ${formatVisiblePiUsername(res.recipientName)}!`
       );

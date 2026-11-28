@@ -669,15 +669,51 @@ export default function App() {
         amount
       });
       const nextBalance = Number(res.chipsBalance);
+      const giftedAmount = Number(res.amount);
+      const cleanInput = String(recipientInput || '').trim().replace(/^@/, '').toLowerCase();
+      const resolvedName = String(res.recipientName || '').trim().toLowerCase();
+
       setProfile((prev) => ({ ...prev, chipsBalance: nextBalance }));
+
       if (tableState && Array.isArray(tableState.players)) {
-        const updatedPlayers = tableState.players.map((p) =>
-          p.id === profile.playerId ? { ...p, chips: nextBalance } : p
-        );
+        let receiverSeat = null;
+        const updatedPlayers = tableState.players.map((p) => {
+          if (p.id === profile.playerId) {
+            return { ...p, chips: nextBalance };
+          }
+          const seatId = String(p.id || '').toLowerCase();
+          const seatFull = String(p.fullName || '').trim().toLowerCase();
+          const seatName = String(p.name || '').trim().toLowerCase();
+          if (
+            seatId === cleanInput ||
+            (resolvedName && (seatFull === resolvedName || seatName === formatVisiblePiUsername(resolvedName).toLowerCase()))
+          ) {
+            const updatedSeat = { ...p, chips: Number(p.chips || 0) + giftedAmount };
+            receiverSeat = updatedSeat;
+            return updatedSeat;
+          }
+          return p;
+        });
+
         setTableState((prev) => (prev ? { ...prev, players: updatedPlayers } : prev));
+
+        if (tableState.mode?.isOnline && tableState.roomCode) {
+          const seatUpdates = {
+            [profile.playerId]: { chips: nextBalance }
+          };
+          if (receiverSeat) {
+            seatUpdates[receiverSeat.id] = { chips: receiverSeat.chips };
+          }
+          await syncRoomAndSeats(
+            tableState.roomCode,
+            { bannerMessage: `${formatVisiblePiUsername(profile.pioneerName)} gifted ${giftedAmount.toLocaleString('en-US')} chips!` },
+            seatUpdates
+          ).catch(() => {});
+        }
       }
+
       setRefillStatusMessage(
-        `Sent ${Number(res.amount).toLocaleString('en-US')} Play Chips to ${formatVisiblePiUsername(res.recipientName)}!`
+        `Sent ${giftedAmount.toLocaleString('en-US')} Play Chips to ${formatVisiblePiUsername(res.recipientName)}!`
       );
     } catch (err) {
       setRefillStatusMessage(err?.message || 'Failed to send chips.');

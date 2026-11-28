@@ -1,4 +1,5 @@
 import admin from 'firebase-admin';
+import { getFirestore } from 'firebase-admin/firestore';
 
 const MAX_DAILY_GIFT_CHIPS = 50000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -15,29 +16,23 @@ function getDb() {
   if (!admin.apps.length) {
     const rawServiceAccount = process.env.FIREBASE_SERVICE_ACCOUNT;
     if (!rawServiceAccount) {
-      throw new Error('Missing FIREBASE_SERVICE_ACCOUNT environment variable');
+      throw new Error('Missing FIREBASE_SERVICE_ACCOUNT in Vercel');
     }
     const serviceAccount = JSON.parse(rawServiceAccount);
+    if (typeof serviceAccount.private_key === 'string') {
+      serviceAccount.private_key = serviceAccount.private_key.replace(/\\n/g, '\n');
+    }
     admin.initializeApp({
       credential: admin.credential.cert(serviceAccount)
     });
   }
 
-  const dbId = process.env.FIRESTORE_DATABASE_ID;
-  return dbId ? admin.firestore(dbId) : admin.firestore();
-}
-
-async function verifyPiAccessToken(piAccessToken) {
-  if (!piAccessToken) return null;
-  const res = await fetch('https://api.minepi.com/v2/me', {
-    headers: { Authorization: `Bearer ${piAccessToken}` }
-  });
-  if (!res.ok) return null;
-  return res.json();
+  const dbId = (process.env.FIRESTORE_DATABASE_ID || '').trim();
+  return dbId ? getFirestore(admin.app(), dbId) : getFirestore(admin.app());
 }
 
 async function verifyPiPayment(paymentId, txid) {
-  const apiKey = process.env.PI_API_KEY;
+  const apiKey = (process.env.PI_API_KEY || '').trim();
   if (!apiKey || !paymentId) return false;
   const res = await fetch(`https://api.minepi.com/v2/payments/${encodeURIComponent(paymentId)}`, {
     headers: { Authorization: `Key ${apiKey}` }
@@ -68,22 +63,23 @@ export default async function handler(req, res) {
     const decoded = await admin.auth().verifyIdToken(idToken);
     const callerUid = decoded.uid;
 
-    const { action, targetUid, recipientInput, amount, quantity, paymentId, txid, piAccessToken } =
-      req.body || {};
-
-    const actorUid = targetUid || callerUid;
+    const { action, targetUid, recipientInput, amount, quantity, paymentId, txid } = req.body || {};
+    const actorUid = String(targetUid || callerUid).trim();
 
     if (action === 'ad_reward') {
       const userRef = db.collection('users').doc(actorUid);
       const nextBalance = await db.runTransaction(async (tx) => {
         const snap = await tx.get(userRef);
-        if (!snap.exists) throw new Error('User profile not found');
-        const current = Number(snap.data().chipsBalance || 0);
+        const current = snap.exists ? Number(snap.data().chipsBalance || 0) : 10000;
         const updated = current + VIDEO_REWARD_CHIPS;
-        tx.update(userRef, {
-          chipsBalance: updated,
-          updatedAt: admin.firestore.FieldValue.serverTimestamp()
-        });
+        tx.set(
+          userRef,
+          {
+            chipsBalance: updated,
+            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+          },
+          { merge: true }
+        );
         tx.set(db.collection('admin_logs').doc(), {
           type: 'AD_REWARD',
           callerUid,
@@ -108,23 +104,20 @@ export default async function handler(req, res) {
       if (!validPayment) {
         return res.status(400).json({ error: 'Pi payment verification failed' });
       }
-      if (piAccessToken) {
-        const me = await verifyPiAccessToken(piAccessToken);
-        if (!me?.username) {
-          return res.status(401).json({ error: 'Invalid Pi access token' });
-        }
-      }
 
       const userRef = db.collection('users').doc(actorUid);
       const nextBalance = await db.runTransaction(async (tx) => {
         const snap = await tx.get(userRef);
-        if (!snap.exists) throw new Error('User profile not found');
-        const current = Number(snap.data().chipsBalance || 0);
+        const current = snap.exists ? Number(snap.data().chipsBalance || 0) : 10000;
         const updated = current + granted;
-        tx.update(userRef, {
-          chipsBalance: updated,
-          updatedAt: admin.firestore.FieldValue.serverTimestamp()
-        });
+        tx.set(
+          userRef,
+          {
+            chipsBalance: updated,
+            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+          },
+          { merge: true }
+        );
         tx.set(db.collection('admin_logs').doc(), {
           type: 'PI_CHIP_PURCHASE',
           callerUid,
@@ -158,8 +151,17 @@ export default async function handler(req, res) {
         if (!byName.empty) recipientDoc = byName.docs[0];
       }
       if (!recipientDoc.exists) {
-        return res.status(404).json({ error: 'Recipient not found' });
+        const byUser = await db
+          .collection('users')
+          .where('username', '==', cleanRecipient)
+          .limit(1)
+          .get();
+        if (!byUser.empty) recipientDoc = byUser.docs[0];
       }
+      if (!recipientDoc.exists) {
+        return res.status(404).json({ error: `Player "${cleanRecipient}" not found` });
+      }
+
       const recipientUid = recipientDoc.id;
       if (recipientUid === actorUid) {
         return res.status(400).json({ error: 'Cannot gift chips to yourself' });
@@ -193,14 +195,14 @@ export default async function handler(req, res) {
 
       const updatedSenderChips = await db.runTransaction(async (tx) => {
         const [sSnap, rSnap] = await Promise.all([tx.get(senderRef), tx.get(recvRef)]);
-        if (!sSnap.exists || !rSnap.exists) throw new Error('Account missing');
+        if (!sSnap.exists) throw new Error('Sender profile not found');
+        if (!rSnap.exists) throw new Error('Recipient profile not found');
         const sChips = Number(sSnap.data().chipsBalance || 0);
         const rChips = Number(rSnap.data().chipsBalance || 0);
         if (sChips < giftAmount) throw new Error('Insufficient chips');
 
         const nextSender = sChips - giftAmount;
         const nextRecv = rChips + giftAmount;
-        const nowMs = Date.now();
 
         tx.update(senderRef, {
           chipsBalance: nextSender,
@@ -214,12 +216,12 @@ export default async function handler(req, res) {
         });
         tx.set(transferRef, {
           senderUid: actorUid,
-          senderName: sSnap.data().pioneerName || actorUid,
+          senderName: sSnap.data().pioneerName || sSnap.data().username || actorUid,
           recipientUid,
-          recipientName: rSnap.data().pioneerName || recipientUid,
+          recipientName: rSnap.data().pioneerName || rSnap.data().username || recipientUid,
           amount: giftAmount,
           status: 'completed',
-          createdAtMs: nowMs,
+          createdAtMs: Date.now(),
           createdAt: admin.firestore.FieldValue.serverTimestamp()
         });
         return nextSender;
@@ -228,7 +230,7 @@ export default async function handler(req, res) {
       return res.status(200).json({
         ok: true,
         chipsBalance: updatedSenderChips,
-        recipientName: recipientDoc.data().pioneerName || recipientUid,
+        recipientName: recipientDoc.data().pioneerName || recipientDoc.data().username || recipientUid,
         amount: giftAmount
       });
     }

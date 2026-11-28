@@ -620,3 +620,110 @@ export async function callChipsApi(payload) {
   }
   return data;
 }
+export async function giftChipsToFriend(senderUid, recipientInput, amount) {
+  const cleanSender = String(senderUid || '').trim();
+  const cleanRecipient = String(recipientInput || '').trim().replace(/^@/, '');
+  const giftAmount = Math.floor(Number(amount));
+
+  if (!cleanSender || !cleanRecipient) {
+    throw new Error('Enter a valid Pioneer username or player ID.');
+  }
+  if (!Number.isFinite(giftAmount) || giftAmount < 100 || giftAmount > 50000) {
+    throw new Error('Gift amount must be between 100 and 50,000 chips.');
+  }
+
+  await ensureFirebaseAuth();
+  const db = getDb();
+
+  // 1. Find recipient by exact document ID, pioneerName, or username (case-insensitive fallback included)
+  let recipientSnap = await getDoc(doc(db, 'users', cleanRecipient));
+
+  if (!recipientSnap.exists()) {
+    const byPioneer = await getDocs(
+      query(collection(db, 'users'), where('pioneerName', '==', cleanRecipient), limit(1))
+    );
+    if (!byPioneer.empty) recipientSnap = byPioneer.docs[0];
+  }
+
+  if (!recipientSnap.exists()) {
+    const byUsername = await getDocs(
+      query(collection(db, 'users'), where('username', '==', cleanRecipient), limit(1))
+    );
+    if (!byUsername.empty) recipientSnap = byUsername.docs[0];
+  }
+
+  if (!recipientSnap.exists()) {
+    const allUsers = await getDocs(query(collection(db, 'users'), limit(200)));
+    const lowerTarget = cleanRecipient.toLowerCase();
+    const matched = allUsers.docs.find((d) => {
+      const data = d.data() || {};
+      return (
+        d.id.toLowerCase() === lowerTarget ||
+        String(data.pioneerName || '').trim().toLowerCase() === lowerTarget ||
+        String(data.username || '').trim().toLowerCase() === lowerTarget
+      );
+    });
+    if (matched) recipientSnap = matched;
+  }
+
+  if (!recipientSnap.exists()) {
+    throw new Error(`Player "${cleanRecipient}" not found.`);
+  }
+
+  const recipientUid = recipientSnap.id;
+  if (recipientUid === cleanSender) {
+    throw new Error('You cannot gift chips to yourself.');
+  }
+
+  const senderRef = doc(db, 'users', cleanSender);
+  const recipientRef = doc(db, 'users', recipientUid);
+  const transferRef = doc(collection(db, 'gift_transfers'));
+
+  const result = await runTransaction(db, async (tx) => {
+    const [sDoc, rDoc] = await Promise.all([tx.get(senderRef), tx.get(recipientRef)]);
+    if (!sDoc.exists()) throw new Error('Sender profile not found.');
+    if (!rDoc.exists()) throw new Error('Recipient profile not found.');
+
+    const senderChips = Number(sDoc.data().chipsBalance || 0);
+    const recipientChips = Number(rDoc.data().chipsBalance || 0);
+    if (senderChips < giftAmount) {
+      throw new Error('Insufficient chips balance.');
+    }
+
+    const newSenderBalance = senderChips - giftAmount;
+    const newRecipientBalance = recipientChips + giftAmount;
+
+    tx.update(senderRef, {
+      chipsBalance: newSenderBalance,
+      totalGiftsSent: increment(giftAmount),
+      updatedAt: serverTimestamp()
+    });
+
+    tx.update(recipientRef, {
+      chipsBalance: newRecipientBalance,
+      totalGiftsReceived: increment(giftAmount),
+      updatedAt: serverTimestamp()
+    });
+
+    tx.set(transferRef, {
+      senderUid: cleanSender,
+      senderName: sDoc.data().pioneerName || sDoc.data().username || cleanSender,
+      recipientUid,
+      recipientName: rDoc.data().pioneerName || rDoc.data().username || recipientUid,
+      amount: giftAmount,
+      status: 'completed',
+      createdAtMs: Date.now(),
+      createdAt: serverTimestamp()
+    });
+
+    return {
+      amount: giftAmount,
+      newSenderBalance,
+      newRecipientBalance,
+      recipientUid,
+      recipientName: rDoc.data().pioneerName || rDoc.data().username || recipientUid
+    };
+  });
+
+  return result;
+}

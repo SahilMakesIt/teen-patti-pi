@@ -657,8 +657,9 @@ export default function App() {
   };
 
   const handleGiftChips = async (recipientInput, amount) => {
-    if (isAdRunning || isPiPayBusy) return;
-    setRefillStatusMessage('Sending chips to friend...');
+  if (isAdRunning || isPiPayBusy) return;
+  setRefillStatusMessage('Sending chips to friend...');
+  try {
     const res = await callChipsApi({
       action: 'gift_transfer',
       targetUid: profile.playerId,
@@ -676,7 +677,11 @@ export default function App() {
     setRefillStatusMessage(
       `Sent ${Number(res.amount).toLocaleString('en-US')} Play Chips to ${formatVisiblePiUsername(res.recipientName)}!`
     );
-  };
+  } catch (err) {
+    setRefillStatusMessage(err?.message || 'Failed to send chips.');
+    throw err;
+  }
+};
 
   const handleEnterTable = async () => {
     setCloudMessage(null);

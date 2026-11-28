@@ -38,11 +38,11 @@ import {
   watchRewardedAdForChips
 } from './pi/piIntegration';
 import {
+  callChipsApi,
   closeOnlineRoom,
   createOnlineRoom,
   ensureUserProfile,
   findOrCreatePublicRoom,
-  giftChipsToFriend,
   joinOnlineRoom,
   observeRoom,
   observeRoomSeats,
@@ -175,7 +175,6 @@ export default function App() {
   const [turnTimerProgress, setTurnTimerProgress] = useState(1);
 
   const [isRulesOpen, setIsRulesOpen] = useState(false);
-  const [showWalletInfoBanner, setShowWalletInfoBanner] = useState(false);
   const [isRefillOpen, setIsRefillOpen] = useState(false);
   const [refillTargetId, setRefillTargetId] = useState(null);
   const [isAdRunning, setIsAdRunning] = useState(false);
@@ -556,16 +555,14 @@ export default function App() {
     }
   };
 
-  const applyGrantedChips = async (amount, label) => {
-    if (amount <= 0) return;
+  const syncLocalAndTableBalance = async (amountDelta, serverBalance, label) => {
     soundEffects.playChipBet();
-
     if (screen === 'TABLE' && tableState) {
       const targetId =
         refillTargetId || (tableState.mode?.isOnline ? profile.playerId : tableState.players[0]?.id);
       if (targetId) {
         const updated = {
-          ...topUpPlayer(tableState, targetId, amount),
+          ...topUpPlayer(tableState, targetId, amountDelta),
           bannerMessage: `${label} added!`
         };
         if (updated.mode?.isOnline) {
@@ -574,28 +571,15 @@ export default function App() {
             await syncRoomAndSeats(
               updated.roomCode,
               { bannerMessage: updated.bannerMessage },
-              { [targetId]: { chips: seat.chips } }
+              { [targetId]: { chips: targetId === profile.playerId ? serverBalance : seat.chips } }
             ).catch(() => {});
-            if (targetId === profile.playerId) {
-              setProfile((prev) => ({ ...prev, chipsBalance: seat.chips }));
-              updateUserProfileFields(profile.playerId, { chipsBalance: seat.chips }).catch(() => {});
-            }
           }
         } else {
           setTableState(updated);
-          if (targetId === updated.players[0]?.id) {
-            const nextChips = updated.players[0].chips;
-            setProfile((prev) => ({ ...prev, chipsBalance: nextChips }));
-            updateUserProfileFields(profile.playerId, { chipsBalance: nextChips }).catch(() => {});
-          }
         }
-        return;
       }
     }
-
-    const nextChips = profile.chipsBalance + amount;
-    setProfile((prev) => ({ ...prev, chipsBalance: nextChips }));
-    updateUserProfileFields(profile.playerId, { chipsBalance: nextChips }).catch(() => {});
+    setProfile((prev) => ({ ...prev, chipsBalance: serverBalance }));
   };
 
   const handleWatchVideoAd = async () => {
@@ -612,8 +596,17 @@ export default function App() {
       });
 
       if (res.granted && res.chips > 0) {
-        const rewardChips = Math.min(Number(res.chips) || VIDEO_REWARD_CHIPS, VIDEO_REWARD_CHIPS);
-        await applyGrantedChips(rewardChips, `Video (+${rewardChips.toLocaleString('en-US')} Chips)`);
+        const targetUid = refillTargetId || profile.playerId;
+        const apiRes = await callChipsApi({
+          action: 'ad_reward',
+          targetUid
+        });
+        const rewardChips = Number(apiRes.granted || VIDEO_REWARD_CHIPS);
+        await syncLocalAndTableBalance(
+          rewardChips,
+          Number(apiRes.chipsBalance),
+          `Video (+${rewardChips.toLocaleString('en-US')} Chips)`
+        );
         setRefillStatusMessage(`+${rewardChips.toLocaleString('en-US')} Play Chips granted!`);
       } else {
         setRefillStatusMessage(
@@ -640,7 +633,20 @@ export default function App() {
         isPiConnected: profile.isPiVerified
       });
       if (res.completed && res.chipsGranted > 0) {
-        await applyGrantedChips(res.chipsGranted, `Chip Store (+${res.chipsGranted.toLocaleString('en-US')} Chips)`);
+        const targetUid = refillTargetId || profile.playerId;
+        const apiRes = await callChipsApi({
+          action: 'pi_purchase',
+          targetUid,
+          quantity: qty,
+          paymentId: res.paymentId || '',
+          txid: res.txid || ''
+        });
+        const granted = Number(apiRes.granted || res.chipsGranted);
+        await syncLocalAndTableBalance(
+          granted,
+          Number(apiRes.chipsBalance),
+          `Chip Store (+${granted.toLocaleString('en-US')} Chips)`
+        );
       }
       setRefillStatusMessage(res.message);
     } catch (err) {
@@ -653,16 +659,22 @@ export default function App() {
   const handleGiftChips = async (recipientInput, amount) => {
     if (isAdRunning || isPiPayBusy) return;
     setRefillStatusMessage('Sending chips to friend...');
-    const res = await giftChipsToFriend(profile.playerId, recipientInput, amount);
-    setProfile((prev) => ({ ...prev, chipsBalance: res.newSenderBalance }));
+    const res = await callChipsApi({
+      action: 'gift_transfer',
+      targetUid: profile.playerId,
+      recipientInput,
+      amount
+    });
+    const nextBalance = Number(res.chipsBalance);
+    setProfile((prev) => ({ ...prev, chipsBalance: nextBalance }));
     if (tableState && Array.isArray(tableState.players)) {
       const updatedPlayers = tableState.players.map((p) =>
-        p.id === profile.playerId ? { ...p, chips: res.newSenderBalance } : p
+        p.id === profile.playerId ? { ...p, chips: nextBalance } : p
       );
       setTableState((prev) => (prev ? { ...prev, players: updatedPlayers } : prev));
     }
     setRefillStatusMessage(
-      `Sent ${res.amount.toLocaleString('en-US')} Play Chips to ${formatVisiblePiUsername(res.recipientName)}!`
+      `Sent ${Number(res.amount).toLocaleString('en-US')} Play Chips to ${formatVisiblePiUsername(res.recipientName)}!`
     );
   };
 
@@ -859,21 +871,15 @@ export default function App() {
 
             {cloudMessage && <div className="error-banner">{cloudMessage}</div>}
 
-            {showWalletInfoBanner && (
-  <div className="notice-box" style={{ marginBottom: 10 }}>
-    @{visibleUsername} • {profile.isPiVerified ? 'Pi Wallet Connected (Locked)' : piStatusMessage}
-  </div>
-)}
-
-           <div className="hero-banner">
-  <div>
-    <div className="hero-kicker">CLASSIC 3-CARD TEEN PATTI</div>
-    <div className="hero-sub">Play Chips have zero monetary value. Entertainment only.</div>
-  </div>
-  <span className="profile-chip-btn" style={{ cursor: 'default' }}>
-    @{visibleUsername}
-  </span>
-</div>
+            <div className="hero-banner">
+              <div>
+                <div className="hero-kicker">CLASSIC 3-CARD TEEN PATTI</div>
+                <div className="hero-sub">Play Chips have zero monetary value. Entertainment only.</div>
+              </div>
+              <span className="profile-chip-btn" style={{ cursor: 'default' }}>
+                @{visibleUsername}
+              </span>
+            </div>
 
             <div className="balance-card">
               <div className="balance-left">

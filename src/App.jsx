@@ -891,8 +891,9 @@ export default function App() {
                 <div className="chip-emblem">₹</div>
                 <div style={{ minWidth: 0 }}>
                   <div className="balance-label">@{visibleUsername} • Cloud Play Chips</div>
-                  <div className="balance-value">{profile.chipsBalance.toLocaleString('en-US')}</div>
-                </div>
+                  <div className="balance-value">
+  {profile.hideBalance ? '••••••' : profile.chipsBalance.toLocaleString('en-US')}
+</div>
               </div>
               <div className="balance-right">
                 <div className="won-badge">

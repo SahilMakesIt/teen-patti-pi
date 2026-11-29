@@ -971,25 +971,27 @@ export default function App() {
   };
 
   const handleToggleHideBalance = () => {
-    const next = !profile.hideBalance;
-    setProfile((prev) => ({ ...prev, hideBalance: next }));
-    updateUserProfileFields(profile.playerId, { hideBalance: next }).catch(() => {});
-    if (screen === 'TABLE' && tableState) {
-      setTableState((prev) =>
-        prev
-          ? {
-              ...prev,
-              players: prev.players.map((p) =>
-                p.id === profile.playerId ? { ...p, hideBalance: next } : p
-              )
-            }
-          : prev
-      );
-      if (tableState.mode?.isOnline && tableState.roomCode) {
-        syncRoomAndSeats(tableState.roomCode, {}, { [profile.playerId]: { hideBalance: next } }).catch(() => {});
-      }
-    }
-  };
+  if (screen !== 'TABLE' || !tableState) return;
+  const myId = tableState.mode?.isOnline ? profile.playerId : tableState.players[0]?.id;
+  if (!myId) return;
+  const currentSeat = tableState.players.find((p) => p.id === myId);
+  const nextHide = !Boolean(currentSeat?.hideBalance);
+
+  setTableState((prev) =>
+    prev
+      ? {
+          ...prev,
+          players: prev.players.map((p) =>
+            p.id === myId ? { ...p, hideBalance: nextHide } : p
+          ),
+        }
+      : prev
+  );
+
+  if (tableState.mode?.isOnline && tableState.roomCode) {
+    syncRoomAndSeats(tableState.roomCode, {}, { [myId]: { hideBalance: nextHide } }).catch(() => {});
+  }
+};
 
   const handleLeaveTable = () => {
     stopObservingOnlineRoom();
@@ -1110,25 +1112,11 @@ export default function App() {
             </div>
           </div>
           <div className="balance-right" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <div className="won-badge">
-              {profile.handsWon}/{profile.handsPlayed} Won
-            </div>
-          </div>
-        </div>
-              <div className="balance-right" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <button
-                  type="button"
-                  className="icon-btn"
-                  onClick={handleToggleHideBalance}
-                  aria-label={profile.hideBalance ? 'Show balance' : 'Hide balance'}
-                  title={profile.hideBalance ? 'Show balance' : 'Hide balance'}
-                >
-                  {profile.hideBalance ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
                 <div className="won-badge">
                   {profile.handsWon}/{profile.handsPlayed} Won
                 </div>
               </div>
+            </div>
             </div>
 
             <div className="section-block">

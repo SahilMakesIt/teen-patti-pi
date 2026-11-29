@@ -733,25 +733,32 @@ export default function App() {
   };
 
   const handleBuyPiChips = async (qty) => {
-    if (isAdRunning || isPiPayBusy) return;
-    setIsPiPayBusy(true);
-    setRefillStatusMessage('Processing Pi Wallet checkout...');
-    try {
-      const res = await createPiChipsPayment({
-        quantity: qty,
-        playerId: profile.playerId,
-        isPiConnected: profile.isPiVerified
+  if (isAdRunning || isPiPayBusy) return;
+  setIsPiPayBusy(true);
+  setRefillStatusMessage('Processing Pi Wallet checkout...');
+  const baselineChips = Number(profileRef.current?.chipsBalance ?? profile.chipsBalance ?? 0);
+  try {
+    const res = await createPiChipsPayment({
+      quantity: qty,
+      playerId: profile.playerId,
+      isPiConnected: profile.isPiVerified
+    });
+    const granted = Number(res?.chipsGranted || 0);
+    if (res?.completed && granted > 0) {
+      const targetFloor = Math.max(baselineChips, baselineChips + granted);
+      await applyGrantedChips(granted, `Chip Store (+${granted.toLocaleString('en-US')} Chips)`);
+      setProfile((prev) => {
+        const nextFloor = Math.max(Number(prev.chipsBalance || 0), targetFloor);
+        return nextFloor !== prev.chipsBalance ? { ...prev, chipsBalance: nextFloor } : prev;
       });
-      if (res.completed && res.chipsGranted > 0) {
-        await applyGrantedChips(res.chipsGranted, `Chip Store (+${res.chipsGranted.toLocaleString('en-US')} Chips)`);
-      }
-      setRefillStatusMessage(res.message);
-    } catch (err) {
-      setRefillStatusMessage(err?.message || 'Pi payment error.');
-    } finally {
-      setIsPiPayBusy(false);
     }
-  };
+    setRefillStatusMessage(res?.message || 'Pi checkout updated.');
+  } catch (err) {
+    setRefillStatusMessage(err?.message || 'Pi payment error.');
+  } finally {
+    setIsPiPayBusy(false);
+  }
+};
 
   const handleGiftChips = async (recipientInput, amount) => {
     if (isAdRunning || isPiPayBusy) return;

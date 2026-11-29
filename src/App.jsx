@@ -345,9 +345,7 @@ export default function App() {
 
     const knownUidBalance = getSavedBalanceForId(stableId);
     const baseChips = knownUidBalance !== null ? knownUidBalance : previousChips;
-    const preservedChips = isFounder
-      ? Math.max(baseChips, FOUNDER_DEFAULT_CHIPS)
-      : baseChips;
+    const preservedChips = baseChips;
 
     setProfile((prev) => ({
       ...prev,
@@ -389,18 +387,8 @@ export default function App() {
         (doc) => {
           if (!active || !doc) return;
           const storedName = String(doc.username || doc.pioneerName || guest.username || 'PiUser').trim();
-          const isFounder =
-            storedName.toLowerCase() === FOUNDER_PI_USERNAME.toLowerCase() ||
-            activePlayerId === FOUNDER_PLAYER_ID;
-          const rawChips = Number(doc.chipsBalance ?? STARTING_CHIPS);
-          const effectiveChips =
-            isFounder && rawChips < FOUNDER_DEFAULT_CHIPS ? FOUNDER_DEFAULT_CHIPS : rawChips;
-
-          if (isFounder && rawChips < FOUNDER_DEFAULT_CHIPS) {
-            updateUserProfileFields(activePlayerId, {
-              chipsBalance: FOUNDER_DEFAULT_CHIPS,
-            }).catch(() => {});
-          }
+          
+          const effectiveChips = Number(doc.chipsBalance ?? STARTING_CHIPS);
 
           soundEffects.enabled = doc.soundEnabled !== false;
           setProfile((prev) => ({

@@ -1,3 +1,4 @@
+import { Headphones, User } from 'lucide-react';
 import React, { useState } from 'react';
 import {
   ArrowLeft,
@@ -62,12 +63,15 @@ function SeatBadge({
       }`}
       style={isSpeaking ? { boxShadow: '0 0 0 2px #22c55e' } : undefined}
     >
-      <div className="seat-name-row">
-        <span className="seat-name">
-          {seat.name} {isSpeaking ? '🎙️' : ''}
-        </span>
-        {isDealer && <span className="dealer-chip">D</span>}
-      </div>
+      <div className="seat-name-row" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+  <User size={14} aria-hidden="true" />
+  <span className="seat-name">
+    {seat.name} {isSpeaking ? '🎙️' : ''}
+  </span>
+  {seat.isListening !== false && <Headphones size={14} aria-label="Listening" />}
+  {isDealer && <span className="dealer-chip">D</span>}
+</div>
+      
       <div className="seat-chips">
   {isMasked
     ? 'Hidden'

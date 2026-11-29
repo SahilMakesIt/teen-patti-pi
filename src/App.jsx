@@ -120,17 +120,18 @@ function readCachedSession(fallbackGuest) {
   }
 
   const guestSaved = getSavedBalanceForId(fallbackGuest.playerId);
-  return {
-    playerId: fallbackGuest.playerId,
-    pioneerName: fallbackGuest.username || 'PiUser',
-    isPiVerified: false,
-    chipsBalance: guestSaved !== null ? guestSaved : STARTING_CHIPS,
-    handsPlayed: 0,
-    handsWon: 0,
-    soundEnabled: true,
-    hideBalance: false,
-  };
-}
+    return {
+      playerId: fallbackGuest.playerId,
+      pioneerName: fallbackGuest.username || 'PiUser',
+      isPiVerified: false,
+      chipsBalance: guestSaved !== null ? guestSaved : STARTING_CHIPS,
+      handsPlayed: 0,
+      handsWon: 0,
+      soundEnabled: true,
+      hideBalance: false,
+    };
+  }
+  } } catch (_err) { ... }   // <-- EXTRA BROKEN LEFTOVER LINES
     }
   } catch (_err) {
     // Ignore storage errors

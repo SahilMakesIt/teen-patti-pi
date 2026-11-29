@@ -120,6 +120,40 @@ function readCachedSession(fallbackGuest) {
   }
 
   const guestSaved = getSavedBalanceForId(fallbackGuest.playerId);
+  return {
+    playerId: fallbackGuest.playerId,
+    pioneerName: fallbackGuest.username || 'PiUser',
+    isPiVerified: false,
+    chipsBalance: guestSaved !== null ? guestSaved : STARTING_CHIPS,
+    handsPlayed: 0,
+    handsWon: 0,
+    soundEnabled: true,
+    hideBalance: false,
+  };
+}
+
+function writeCachedSession(nextProfile) {
+  saveBalanceForId(nextProfile.playerId, nextProfile.chipsBalance);
+  try {
+    window.localStorage.setItem(
+      SESSION_CACHE_KEY,
+      JSON.stringify({
+        playerId: nextProfile.playerId,
+        pioneerName: nextProfile.pioneerName,
+        isPiVerified: Boolean(nextProfile.isPiVerified),
+        chipsBalance: Number(nextProfile.chipsBalance ?? STARTING_CHIPS),
+        handsPlayed: Number(nextProfile.handsPlayed || 0),
+        handsWon: Number(nextProfile.handsWon || 0),
+        soundEnabled: nextProfile.soundEnabled !== false,
+        hideBalance: Boolean(nextProfile.hideBalance),
+      })
+    );
+  } catch (_err) {
+    // Ignore storage errors
+  }
+}
+
+  const guestSaved = getSavedBalanceForId(fallbackGuest.playerId);
     return {
       playerId: fallbackGuest.playerId,
       pioneerName: fallbackGuest.username || 'PiUser',

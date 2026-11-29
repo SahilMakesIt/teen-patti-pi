@@ -1060,38 +1060,32 @@ export default function App() {
             </div>
 
             <div className="wallet-actions-row">
-              {profile.isPiVerified ? (
-                <div className="pi-pill connected" style={{ cursor: 'default' }}>
-                  <span className="dot-live" />
-                  <CheckCircle2 size={15} />
-                  <span className="pi-pill-text">Pi Wallet Connected • @{visibleUsername}</span>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  className="pi-pill"
-                  disabled={isPiConnecting}
-                  onClick={handleConnectPiWallet}
-                >
-                  <Wallet size={15} color="#8B5CF6" />
-                  <span className="pi-pill-text">
-                    {isPiConnecting ? 'Connecting Pi Wallet...' : 'Connect Pi Wallet'}
-                  </span>
-                </button>
-              )}
+           {!profile.isPiVerified && (
+             <button
+               type="button"
+               className="pi-pill"
+               disabled={isPiConnecting}
+               onClick={handleConnectPiWallet}
+             >
+               <Wallet size={15} color="#8B5CF6" />
+               <span className="pi-pill-text">
+                 {isPiConnecting ? 'Connecting Pi Wallet...' : 'Connect Pi Wallet'}
+               </span>
+             </button>
+           )}
 
-              <button
-                type="button"
-                className="get-chips-pill"
-                onClick={() => {
-                  setRefillTargetId(null);
-                  setRefillStatusMessage(null);
-                  setIsRefillOpen(true);
-                }}
-              >
-                <PlusCircle size={15} />+ Get Chips
-              </button>
-            </div>
+           <button
+             type="button"
+             className="get-chips-pill"
+             onClick={() => {
+               setRefillTargetId(null);
+               setRefillStatusMessage(null);
+               setIsRefillOpen(true);
+             }}
+           >
+             <PlusCircle size={15} />+ Get Chips
+           </button>
+         </div>
 
             {cloudMessage && <div className="error-banner">{cloudMessage}</div>}
 

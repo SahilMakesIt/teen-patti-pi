@@ -60,10 +60,30 @@ const FOUNDER_PLAYER_ID = 'pioneer_8462_eu69uysf';
 const FOUNDER_DEFAULT_CHIPS = 100_000_000_000;
 const VIDEO_REWARD_CHIPS = 2000;
 const SESSION_CACHE_KEY = 'teen_patti_persistent_session_v1';
+const UID_BALANCE_MAP_KEY = 'teen_patti_balance_by_uid_v1';
 
-function isFounderIdentity(playerId, pioneerName) {
-  const cleanName = String(pioneerName || '').trim().replace(/^@/, '').toLowerCase();
-  return cleanName === FOUNDER_PI_USERNAME.toLowerCase() || playerId === FOUNDER_PLAYER_ID;
+function getSavedBalanceForId(playerId) {
+  try {
+    const raw = window.localStorage.getItem(UID_BALANCE_MAP_KEY);
+    if (!raw) return null;
+    const map = JSON.parse(raw);
+    const val = Number(map?.[playerId]);
+    return Number.isFinite(val) && val >= 0 ? val : null;
+  } catch (_err) {
+    return null;
+  }
+}
+
+function saveBalanceForId(playerId, chipsBalance) {
+  if (!playerId || !Number.isFinite(Number(chipsBalance))) return;
+  try {
+    const raw = window.localStorage.getItem(UID_BALANCE_MAP_KEY);
+    const map = raw ? JSON.parse(raw) : {};
+    map[playerId] = Math.max(0, Math.floor(Number(chipsBalance)));
+    window.localStorage.setItem(UID_BALANCE_MAP_KEY, JSON.stringify(map));
+  } catch (_err) {
+    // Ignore storage errors
+  }
 }
 
 function readCachedSession(fallbackGuest) {
@@ -74,11 +94,14 @@ function readCachedSession(fallbackGuest) {
       if (parsed && typeof parsed === 'object') {
         const pid = String(parsed.playerId || fallbackGuest.playerId);
         const pname = String(parsed.pioneerName || fallbackGuest.username || 'PiUser');
-        const founder = isFounderIdentity(pid, pname);
+        const mapChips = getSavedBalanceForId(pid);
         const parsedChips = Number(parsed.chipsBalance);
-        const resolvedChips = founder
-          ? Math.max(Number.isFinite(parsedChips) ? parsedChips : 0, FOUNDER_DEFAULT_CHIPS)
-          : (Number.isFinite(parsedChips) ? parsedChips : STARTING_CHIPS);
+        const resolvedChips =
+          mapChips !== null
+            ? mapChips
+            : Number.isFinite(parsedChips) && parsedChips >= 0
+              ? parsedChips
+              : STARTING_CHIPS;
 
         return {
           playerId: pid,
@@ -88,9 +111,26 @@ function readCachedSession(fallbackGuest) {
           handsPlayed: Number(parsed.handsPlayed || 0),
           handsWon: Number(parsed.handsWon || 0),
           soundEnabled: parsed.soundEnabled !== false,
-          hideBalance: false,
+          hideBalance: Boolean(parsed.hideBalance),
         };
       }
+    }
+  } catch (_err) {
+    // Ignore storage errors
+  }
+
+  const guestSaved = getSavedBalanceForId(fallbackGuest.playerId);
+  return {
+    playerId: fallbackGuest.playerId,
+    pioneerName: fallbackGuest.username || 'PiUser',
+    isPiVerified: false,
+    chipsBalance: guestSaved !== null ? guestSaved : STARTING_CHIPS,
+    handsPlayed: 0,
+    handsWon: 0,
+    soundEnabled: true,
+    hideBalance: false,
+  };
+}
     }
   } catch (_err) {
     // Ignore storage errors

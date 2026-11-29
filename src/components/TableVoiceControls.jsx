@@ -395,38 +395,16 @@ export default function TableVoiceControls({
             userSelect: 'none',
           }}
         >
-          {isTransmitting ? '🎙️ Speaking...' : '🎙️ Hold to Talk'}
-        </button>
+          
+      {isTransmitting ? '🎙️ Speaking...' : '🎙️ Hold to Talk'}
+    </button>
 
-        {activeSpeakerName && (
-          <span style={{ color: '#f2c94c', fontSize: '11px', fontWeight: 700, lineHeight: 1.1 }}>
-            🎙️ {String(activeSpeakerName).slice(0, 5)}
-          </span>
-        )}
-      </div>
-
-      <label
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '4px',
-          fontSize: '12px',
-          color: '#e2e8f0',
-          cursor: 'pointer',
-          userSelect: 'none',
-        }}
-      >
-        <input
-          type="checkbox"
-          checked={isHandsFree}
-          onChange={(e) => {
-            unlockRemoteAudio();
-            setIsHandsFree(e.target.checked);
-            if (e.target.checked) setIsHoldingMic(false);
-          }}
-        />
-        <span>Hands-Free</span>
-      </label>
+    {activeSpeakerName && (
+      <span style={{ color: '#f2c94c', fontSize: '11px', fontWeight: 700, lineHeight: 1.1 }}>
+        🎙️ {String(activeSpeakerName).slice(0, 5)}
+      </span>
+    )}
+  </div>
 
       <button
         type="button"

@@ -204,6 +204,40 @@ function mapRoomAndSeatsToTable(room, seats, fallbackMode) {
         }
       : null;
 
+  const handleToggleHeadphones = () => {
+    if (!tableState) return;
+    const myId = tableState.mode?.isOnline ? profile.playerId : tableState.players[0]?.id;
+    const currentSeat = tableState.players.find((p) => p.id === myId);
+    const nextListening = !(currentSeat?.isListening !== false);
+
+    const updatedPlayers = tableState.players.map((p) =>
+      p.id === myId ? { ...p, isListening: nextListening } : p
+    );
+    const nextTable = { ...tableState, players: updatedPlayers };
+    setTableState(nextTable);
+
+    if (tableState.mode?.isOnline && tableState.roomCode && myId) {
+      syncRoomAndSeats(tableState.roomCode, {}, { [myId]: { isListening: nextListening } }).catch(() => {});
+    }
+  };
+
+  const handleSetSpeaking = (isSpeaking) => {
+    if (!tableState) return;
+    const mySeat = tableState.mode?.isOnline
+      ? tableState.players.find((p) => p.id === profile.playerId)
+      : tableState.players[0];
+    const speakerLabel = isSpeaking
+      ? String(mySeat?.fullName || mySeat?.name || profile.pioneerName || '').replace(/^@/, '').slice(0, 5)
+      : '';
+
+    const nextTable = { ...tableState, activeSpeakerName: speakerLabel };
+    setTableState(nextTable);
+
+    if (tableState.mode?.isOnline && tableState.roomCode) {
+      syncRoomAndSeats(tableState.roomCode, { activeSpeakerName: speakerLabel }, {}).catch(() => {});
+    }
+  };
+  
   const resolvedMode = room.isPublic ? GAME_MODES.PUBLIC_LIVE : fallbackMode;
 
   return {

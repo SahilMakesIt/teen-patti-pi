@@ -1,3 +1,4 @@
+import { syncRoomAndSeats } from '../firebase/teenPattiFirebase';
 import { Headphones, User } from 'lucide-react';
 import React, { useState } from 'react';
 import {
@@ -64,11 +65,32 @@ function SeatBadge({
       style={isSpeaking ? { boxShadow: '0 0 0 2px #22c55e' } : undefined}
     >
       <div className="seat-name-row" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-  <User size={14} aria-hidden="true" />
-  <span className="seat-name">
-    {seat.name} {isSpeaking ? '🎙️' : ''}
+  {(isSpeaking || seat.isSpeaking) && <span aria-label="Speaking">🎙️</span>}
+  <span className="seat-name">{seat.name}</span>
+  <span
+    style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', fontSize: '13px' }}
+    title={seat.isVoiceMuted ? 'Voice Muted (Not Listening)' : 'Listening'}
+  >
+    🎧
+    {seat.isVoiceMuted && (
+      <span
+        style={{
+          position: 'absolute',
+          inset: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          color: '#ef4444',
+          fontWeight: 900,
+          fontSize: '14px',
+          lineHeight: 1,
+          textShadow: '0 0 2px #000',
+        }}
+      >
+        ✕
+      </span>
+    )}
   </span>
-  {seat.isListening !== false && <Headphones size={14} aria-label="Listening" />}
   {isDealer && <span className="dealer-chip">D</span>}
 </div>
       
@@ -235,12 +257,23 @@ const [localHideBalance, setLocalHideBalance] = useState(Boolean(hideBalance));
       </div>
 
       <TableVoiceControls
-        roomId={tableState.roomCode || 'local'}
-        userId={currentUserId}
-        isVoiceMutedByListener={isVoiceMutedByListener}
-        onToggleListenerMute={() => setIsVoiceMutedByListener((prev) => !prev)}
-        onSpeakingChange={setIsLocalSpeaking}
-      />
+  roomId={tableState.roomCode || 'local'}
+  userId={currentUserId}
+  isVoiceMutedByListener={isVoiceMutedByListener}
+  onToggleListenerMute={() => {
+    const nextMuted = !isVoiceMutedByListener;
+    setIsVoiceMutedByListener(nextMuted);
+    if (tableState.mode?.isOnline && tableState.roomCode && currentUserId) {
+      syncRoomAndSeats(tableState.roomCode, {}, { [currentUserId]: { isVoiceMuted: nextMuted } }).catch(() => {});
+    }
+  }}
+  onSpeakingChange={(speaking) => {
+    setIsLocalSpeaking(speaking);
+    if (tableState.mode?.isOnline && tableState.roomCode && currentUserId) {
+      syncRoomAndSeats(tableState.roomCode, {}, { [currentUserId]: { isSpeaking: Boolean(speaking) } }).catch(() => {});
+    }
+  }}
+/>
 
       <div className="felt-arena">
         <div className="felt-oval" />
@@ -262,7 +295,7 @@ const [localHideBalance, setLocalHideBalance] = useState(Boolean(hideBalance));
             positionClass={getOpponentPositionClass(opponents.length, idx)}
             isHero={false}
             heroHideBalance={false}
-            isSpeaking={false}
+            isSpeaking={Boolean(seat.isSpeaking)}
             isTurn={currentTurnPlayer?.id === seat.id && tableState.phase === TABLE_PHASE.BETTING}
             isDealer={tableState.dealerIndex === seat.seatIndex}
             isWinner={winnerIds.has(seat.id) || winnerNames.has(seat.name)}

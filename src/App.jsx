@@ -1100,15 +1100,21 @@ export default function App() {
             </div>
 
             <div className="balance-card">
-              <div className="balance-left">
-                <div className="chip-emblem">₹</div>
-                <div style={{ minWidth: 0 }}>
-                  <div className="balance-label">@{visibleUsername} • Cloud Play Chips</div>
-                  <div className="balance-value">
-                    {profile.hideBalance ? '••••••' : profile.chipsBalance.toLocaleString('en-US')}
-                  </div>
-                </div>
+          <div className="balance-left">
+            <div className="chip-emblem">₹</div>
+            <div style={{ minWidth: 0 }}>
+              <div className="balance-label">@{visibleUsername} • Cloud Play Chips</div>
+              <div className="balance-value">
+                {profile.chipsBalance.toLocaleString('en-US')}
               </div>
+            </div>
+          </div>
+          <div className="balance-right" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div className="won-badge">
+              {profile.handsWon}/{profile.handsPlayed} Won
+            </div>
+          </div>
+        </div>
               <div className="balance-right" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <button
                   type="button"

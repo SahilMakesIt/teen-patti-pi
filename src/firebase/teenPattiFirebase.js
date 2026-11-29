@@ -81,6 +81,7 @@ export async function ensureUserProfile(playerId, displayName) {
       userId: playerId,
       displayName: safeDisplay,
       pioneerName: safePioneer,
+      pioneerNameLower: safePioneer.toLowerCase(),
       piVerified: false,
       chipsBalance: STARTING_CHIPS,
       handsPlayed: 0,
@@ -129,6 +130,7 @@ export async function updateUserProfileFields(playerId, fields, adminEvent = nul
   if (fields.pioneerName !== undefined) {
     const clean = (fields.pioneerName || 'Pioneer_1').trim().slice(0, 30) || 'Pioneer_1';
     updates.pioneerName = clean;
+    updates.pioneerNameLower = clean.toLowerCase();
     updates.displayName = clean;
   }
   if (fields.piVerified !== undefined) updates.piVerified = Boolean(fields.piVerified);
@@ -148,6 +150,7 @@ export async function updateUserProfileFields(playerId, fields, adminEvent = nul
         userId: playerId,
         displayName: cleanName,
         pioneerName: cleanName,
+        pioneerNameLower: cleanName.toLowerCase(),
         piVerified: updates.piVerified ?? false,
         chipsBalance: updates.chipsBalance ?? STARTING_CHIPS,
         handsPlayed: updates.handsPlayed ?? 0,
@@ -184,6 +187,7 @@ export async function createOnlineRoom({
   maxPlayers,
   hostChips,
   piVerified,
+  hideBalance,
   isPublic
 }) {
   await ensureFirebaseAuth();
@@ -225,6 +229,7 @@ export async function createOnlineRoom({
     cards: [],
     totalBetInHand: 0,
     piVerified: Boolean(piVerified),
+    hideBalance: Boolean(hideBalance),
     memberUids: [playerId],
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp()
@@ -239,7 +244,8 @@ export async function joinOnlineRoom({
   roomCode,
   playerName,
   playerChips,
-  piVerified
+  piVerified,
+  hideBalance
 }) {
   await ensureFirebaseAuth();
   const normalizedCode = roomCode.trim().toUpperCase();
@@ -285,6 +291,7 @@ export async function joinOnlineRoom({
     cards: [],
     totalBetInHand: 0,
     piVerified: Boolean(piVerified),
+    hideBalance: Boolean(hideBalance),
     memberUids: newMembers,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp()
@@ -316,6 +323,7 @@ export async function findOrCreatePublicRoom({
   maxPlayers,
   playerChips,
   piVerified,
+  hideBalance,
   fallbackRoomCode
 }) {
   await ensureFirebaseAuth();
@@ -345,7 +353,8 @@ export async function findOrCreatePublicRoom({
         roomCode: candidate.roomCode,
         playerName,
         playerChips,
-        piVerified
+        piVerified,
+        hideBalance
       });
       return candidate.roomCode;
     } catch (_err) {
@@ -361,6 +370,7 @@ export async function findOrCreatePublicRoom({
     maxPlayers: safeMax,
     hostChips: playerChips,
     piVerified,
+    hideBalance,
     isPublic: true
   });
 }
@@ -461,5 +471,196 @@ export async function closeOnlineRoom(roomCode) {
 const MAX_DAILY_GIFT_CHIPS = 50000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+function pickBestUserDoc(docs) {
+  if (!docs || docs.length === 0) return null;
+  const sorted = [...docs].sort((a, b) => {
+    const da = a.data() || {};
+    const dbData = b.data() || {};
+    if (Boolean(dbData.piVerified) !== Boolean(da.piVerified)) {
+      return dbData.piVerified ? 1 : -1;
+    }
+    const aMs = da.updatedAt?.toMillis ? da.updatedAt.toMillis() : 0;
+    const bMs = dbData.updatedAt?.toMillis ? dbData.updatedAt.toMillis() : 0;
+    if (bMs !== aMs) return bMs - aMs;
+    return Number(dbData.chipsBalance || 0) - Number(da.chipsBalance || 0);
+  });
+  return sorted[0];
+}
+
 export async function giftChipsToFriend(senderUid, recipientInput, rawAmount) {
-  await ensureFirebase
+  await ensureFirebaseAuth();
+  const cleanRecipient = String(recipientInput || '').trim().replace(/^@/, '');
+  const lowerRecipient = cleanRecipient.toLowerCase();
+  const amount = Math.floor(Number(rawAmount));
+
+  if (!senderUid) throw new Error('Player session not ready.');
+  if (!cleanRecipient) throw new Error("Enter your friend's Pi username or Player ID.");
+  if (!Number.isFinite(amount) || amount < 100 || amount > MAX_DAILY_GIFT_CHIPS) {
+    throw new Error('Gift amount must be between 100 and 50,000 chips.');
+  }
+
+  let recipientDoc = null;
+
+  const directSnap = await getDoc(doc(db, 'users', cleanRecipient));
+  if (directSnap.exists()) {
+    recipientDoc = directSnap;
+  } else if (lowerRecipient !== cleanRecipient) {
+    const lowerSnap = await getDoc(doc(db, 'users', lowerRecipient));
+    if (lowerSnap.exists()) recipientDoc = lowerSnap;
+  }
+
+  if (!recipientDoc) {
+    const lowerQ = await getDocs(
+      query(collection(db, 'users'), where('pioneerNameLower', '==', lowerRecipient))
+    );
+    if (!lowerQ.empty) {
+      recipientDoc = pickBestUserDoc(lowerQ.docs);
+    }
+  }
+
+  if (!recipientDoc) {
+    const exactQ = await getDocs(
+      query(collection(db, 'users'), where('pioneerName', '==', cleanRecipient))
+    );
+    if (!exactQ.empty) {
+      recipientDoc = pickBestUserDoc(exactQ.docs);
+    }
+  }
+
+  if (!recipientDoc) {
+    const allUsersSnap = await getDocs(query(collection(db, 'users'), limit(500)));
+    const matches = allUsersSnap.docs.filter((d) => {
+      const data = d.data() || {};
+      const idMatch = d.id.toLowerCase() === lowerRecipient;
+      const pioneerMatch = String(data.pioneerName || '').trim().toLowerCase() === lowerRecipient;
+      const usernameMatch = String(data.username || '').trim().toLowerCase() === lowerRecipient;
+      const displayMatch = String(data.displayName || '').trim().toLowerCase() === lowerRecipient;
+      return idMatch || pioneerMatch || usernameMatch || displayMatch;
+    });
+    if (matches.length > 0) {
+      recipientDoc = pickBestUserDoc(matches);
+    }
+  }
+
+  if (!recipientDoc) {
+    throw new Error(`Player "${cleanRecipient}" not found. Ask them to open the game once first.`);
+  }
+
+  const recipientUid = recipientDoc.id;
+  const recipientName =
+    recipientDoc.data()?.pioneerName ||
+    recipientDoc.data()?.username ||
+    recipientDoc.data()?.displayName ||
+    cleanRecipient;
+
+  if (recipientUid === senderUid) {
+    throw new Error('You cannot send chips to your own account.');
+  }
+
+  const cutoffMs = Date.now() - DAY_MS;
+
+  const sentSnap = await getDocs(
+    query(collection(db, 'gift_transfers'), where('senderUid', '==', senderUid))
+  );
+  const sentLast24h = sentSnap.docs.reduce((sum, d) => {
+    const data = d.data();
+    return (data.createdAtMs || 0) >= cutoffMs ? sum + Number(data.amount || 0) : sum;
+  }, 0);
+
+  if (sentLast24h + amount > MAX_DAILY_GIFT_CHIPS) {
+    const remainingSend = Math.max(0, MAX_DAILY_GIFT_CHIPS - sentLast24h);
+    throw new Error(
+      `24h send limit (50,000) reached. You can send ${remainingSend.toLocaleString('en-US')} more chips right now.`
+    );
+  }
+
+  const receivedSnap = await getDocs(
+    query(collection(db, 'gift_transfers'), where('recipientUid', '==', recipientUid))
+  );
+  const receivedLast24h = receivedSnap.docs.reduce((sum, d) => {
+    const data = d.data();
+    return (data.createdAtMs || 0) >= cutoffMs ? sum + Number(data.amount || 0) : sum;
+  }, 0);
+
+  if (receivedLast24h + amount > MAX_DAILY_GIFT_CHIPS) {
+    const remainingReceive = Math.max(0, MAX_DAILY_GIFT_CHIPS - receivedLast24h);
+    throw new Error(
+      `${recipientName} can only receive ${remainingReceive.toLocaleString('en-US')} more chips in the next 24h.`
+    );
+  }
+
+  const senderRef = doc(db, 'users', senderUid);
+  const recipientRef = doc(db, 'users', recipientUid);
+  const transferRef = doc(collection(db, 'gift_transfers'));
+  const adminLogRef = doc(collection(db, 'admin_logs'));
+
+  const txResult = await runTransaction(db, async (tx) => {
+    const senderSnap = await tx.get(senderRef);
+    const recipientSnap = await tx.get(recipientRef);
+
+    if (!senderSnap.exists()) throw new Error('Sender profile not found.');
+    if (!recipientSnap.exists()) throw new Error('Friend profile not found.');
+
+    const senderData = senderSnap.data();
+    const recipientData = recipientSnap.data();
+    const senderChips = Number(senderData.chipsBalance || 0);
+    const recipientChips = Number(recipientData.chipsBalance || 0);
+
+    if (senderChips < amount) {
+      throw new Error(`Insufficient chips. You have ${senderChips.toLocaleString('en-US')}.`);
+    }
+
+    const updatedSender = senderChips - amount;
+    const updatedRecipient = recipientChips + amount;
+    const nowMs = Date.now();
+
+    tx.update(senderRef, {
+      chipsBalance: updatedSender,
+      totalGiftsSent: increment(amount),
+      updatedAt: serverTimestamp()
+    });
+
+    tx.update(recipientRef, {
+      chipsBalance: updatedRecipient,
+      totalGiftsReceived: increment(amount),
+      updatedAt: serverTimestamp()
+    });
+
+    tx.set(transferRef, {
+      senderUid,
+      senderName: senderData.pioneerName || senderUid,
+      recipientUid,
+      recipientName,
+      amount,
+      status: 'completed',
+      createdAtMs: nowMs,
+      createdAt: serverTimestamp()
+    });
+
+    tx.set(adminLogRef, {
+      type: 'GIFT_TRANSFER',
+      senderUid,
+      senderName: senderData.pioneerName || senderUid,
+      recipientUid,
+      recipientName,
+      amount,
+      senderBalanceAfter: updatedSender,
+      recipientBalanceAfter: updatedRecipient,
+      createdAtMs: nowMs,
+      createdAt: serverTimestamp()
+    });
+
+    return {
+      newSenderBalance: updatedSender,
+      newRecipientBalance: updatedRecipient
+    };
+  });
+
+  return {
+    newSenderBalance: txResult.newSenderBalance,
+    newRecipientBalance: txResult.newRecipientBalance,
+    recipientUid,
+    recipientName,
+    amount
+  };
+}

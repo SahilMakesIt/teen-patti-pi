@@ -2,6 +2,8 @@ import LegalPages from "./components/LegalPages";
 import React, { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
+  Eye,
+  EyeOff,
   Globe,
   HelpCircle,
   Play,
@@ -704,7 +706,10 @@ export default function App() {
             sId === lowerInput ||
             (resolvedLower && (sFull === resolvedLower || sName === formatVisiblePiUsername(resolvedLower).toLowerCase()))
           ) {
-            updatedReceiverSeat = { ...p, chips: Number(res.newRecipientBalance ?? (Number(p.chips || 0) + Number(res.amount))) };
+            updatedReceiverSeat = {
+              ...p,
+              chips: Number(res.newRecipientBalance ?? (Number(p.chips || 0) + Number(res.amount)))
+            };
             return updatedReceiverSeat;
           }
           return p;
@@ -733,6 +738,7 @@ export default function App() {
       throw err;
     }
   };
+
   const handleEnterTable = async () => {
     setCloudMessage(null);
     persistedHandRef.current = 0;
@@ -762,6 +768,7 @@ export default function App() {
           maxPlayers: playerCount,
           playerChips: profile.chipsBalance,
           piVerified: profile.isPiVerified,
+          hideBalance: profile.hideBalance,
           fallbackRoomCode: generatePublicRoomCode()
         });
         setScreen('TABLE');
@@ -776,6 +783,7 @@ export default function App() {
           maxPlayers: playerCount,
           hostChips: profile.chipsBalance,
           piVerified: profile.isPiVerified,
+          hideBalance: profile.hideBalance,
           isPublic: false
         });
         setScreen('TABLE');
@@ -802,7 +810,8 @@ export default function App() {
         roomCode: code,
         playerName: formatVisiblePiUsername(profile.pioneerName),
         playerChips: profile.chipsBalance,
-        piVerified: profile.isPiVerified
+        piVerified: profile.isPiVerified,
+        hideBalance: profile.hideBalance
       });
       setScreen('TABLE');
       startObservingRoom(code, GAME_MODES.INVITE_FRIENDS);
@@ -817,8 +826,20 @@ export default function App() {
     const next = !profile.hideBalance;
     setProfile((prev) => ({ ...prev, hideBalance: next }));
     updateUserProfileFields(profile.playerId, { hideBalance: next }).catch(() => {});
-    if (screen === 'TABLE' && tableState?.mode?.isOnline && tableState.roomCode) {
-      syncRoomAndSeats(tableState.roomCode, {}, { [profile.playerId]: { hideBalance: next } }).catch(() => {});
+    if (screen === 'TABLE' && tableState) {
+      setTableState((prev) =>
+        prev
+          ? {
+              ...prev,
+              players: prev.players.map((p) =>
+                p.id === profile.playerId ? { ...p, hideBalance: next } : p
+              )
+            }
+          : prev
+      );
+      if (tableState.mode?.isOnline && tableState.roomCode) {
+        syncRoomAndSeats(tableState.roomCode, {}, { [profile.playerId]: { hideBalance: next } }).catch(() => {});
+      }
     }
   };
 
@@ -946,7 +967,16 @@ export default function App() {
                   </div>
                 </div>
               </div>
-              <div className="balance-right">
+              <div className="balance-right" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={handleToggleHideBalance}
+                  aria-label={profile.hideBalance ? 'Show balance' : 'Hide balance'}
+                  title={profile.hideBalance ? 'Show balance' : 'Hide balance'}
+                >
+                  {profile.hideBalance ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
                 <div className="won-badge">
                   {profile.handsWon}/{profile.handsPlayed} Won
                 </div>

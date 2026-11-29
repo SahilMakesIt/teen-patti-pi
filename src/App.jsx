@@ -61,25 +61,53 @@ const FOUNDER_DEFAULT_CHIPS = 100_000_000_000;
 const VIDEO_REWARD_CHIPS = 2000;
 const SESSION_CACHE_KEY = 'teen_patti_persistent_session_v1';
 
+function isFounderIdentity(playerId, pioneerName) {
+  const cleanName = String(pioneerName || '').trim().replace(/^@/, '').toLowerCase();
+  return cleanName === FOUNDER_PI_USERNAME.toLowerCase() || playerId === FOUNDER_PLAYER_ID;
+}
+
 function readCachedSession(fallbackGuest) {
   try {
     const raw = window.localStorage.getItem(SESSION_CACHE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') {
+        const pid = String(parsed.playerId || fallbackGuest.playerId);
+        const pname = String(parsed.pioneerName || fallbackGuest.username || 'PiUser');
+        const founder = isFounderIdentity(pid, pname);
+        const parsedChips = Number(parsed.chipsBalance);
+        const resolvedChips = founder
+          ? Math.max(Number.isFinite(parsedChips) ? parsedChips : 0, FOUNDER_DEFAULT_CHIPS)
+          : (Number.isFinite(parsedChips) ? parsedChips : STARTING_CHIPS);
+
         return {
-          playerId: String(parsed.playerId || fallbackGuest.playerId),
-          pioneerName: String(parsed.pioneerName || fallbackGuest.username || 'PiUser'),
+          playerId: pid,
+          pioneerName: pname,
           isPiVerified: Boolean(parsed.isPiVerified),
-          chipsBalance: Number.isFinite(Number(parsed.chipsBalance))
-            ? Number(parsed.chipsBalance)
-            : STARTING_CHIPS,
+          chipsBalance: resolvedChips,
           handsPlayed: Number(parsed.handsPlayed || 0),
           handsWon: Number(parsed.handsWon || 0),
           soundEnabled: parsed.soundEnabled !== false,
           hideBalance: false,
         };
       }
+    }
+  } catch (_err) {
+    // Ignore storage errors
+  }
+  const defaultName = fallbackGuest.username || 'PiUser';
+  const founder = isFounderIdentity(fallbackGuest.playerId, defaultName);
+  return {
+    playerId: fallbackGuest.playerId,
+    pioneerName: defaultName,
+    isPiVerified: false,
+    chipsBalance: founder ? FOUNDER_DEFAULT_CHIPS : STARTING_CHIPS,
+    handsPlayed: 0,
+    handsWon: 0,
+    soundEnabled: true,
+    hideBalance: false,
+  };
+}
     }
   } catch (_err) {
     // Ignore storage errors

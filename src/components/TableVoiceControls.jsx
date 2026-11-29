@@ -55,7 +55,6 @@ export default function TableVoiceControls({
   isVoiceMutedByListener,
   onToggleListenerMute,
   onSpeakingChange,
-  activeSpeakerName = '',
 }) {
   const [isHandsFree, setIsHandsFree] = useState(false);
   const [isHoldingMic, setIsHoldingMic] = useState(false);
@@ -91,7 +90,6 @@ export default function TableVoiceControls({
     });
   }
 
-  // Acquire mic stream once, keep track disabled (silent) until Hold to Talk or Hands-Free
   async function getPreAttachedMicStream() {
     if (streamRef.current && streamRef.current.active) {
       return streamRef.current;
@@ -119,7 +117,6 @@ export default function TableVoiceControls({
     }
   }
 
-  // Instant 0ms mute/unmute toggle when pressing Hold to Talk or checking Hands-Free
   useEffect(() => {
     let cancelled = false;
 
@@ -131,7 +128,6 @@ export default function TableVoiceControls({
         stream.getAudioTracks().forEach((t) => {
           t.enabled = isTransmittingRef.current;
         });
-        // Also ensure any existing peer connection has this track attached
         Object.values(peersRef.current).forEach((pc) => {
           const senders = pc.getSenders();
           stream.getAudioTracks().forEach((track) => {
@@ -157,7 +153,6 @@ export default function TableVoiceControls({
     };
   }, [isTransmitting]);
 
-  // Real-time WebRTC peer mesh with mic stream attached BEFORE createOffer/createAnswer
   useEffect(() => {
     if (!roomId || roomId === 'local' || !userId) {
       setVoiceStatus('Local');
@@ -208,7 +203,6 @@ export default function TableVoiceControls({
     async function setupPeerConnection(remoteId) {
       if (peersRef.current[remoteId] || isDisposed) return peersRef.current[remoteId];
 
-      // CRITICAL: Get mic stream BEFORE creating offer/answer so audio m-line is active immediately
       const localStream = await getPreAttachedMicStream();
       if (isDisposed || peersRef.current[remoteId]) return peersRef.current[remoteId];
 
@@ -313,7 +307,6 @@ export default function TableVoiceControls({
       return pc;
     }
 
-    // Pre-warm mic permission immediately on table entry so peer setup is instant
     getPreAttachedMicStream().then(() => {
       if (isDisposed) return;
       const unsubPeers = onValue(peersListRef, (snap) => {
@@ -363,49 +356,63 @@ export default function TableVoiceControls({
         borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
       }}
     >
-      <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}>
-        <button
-          type="button"
-          disabled={isHandsFree}
-          onMouseDown={() => {
-            if (!isHandsFree) {
-              unlockRemoteAudio();
-              setIsHoldingMic(true);
-            }
-          }}
-          onMouseUp={() => !isHandsFree && setIsHoldingMic(false)}
-          onMouseLeave={() => !isHandsFree && setIsHoldingMic(false)}
-          onTouchStart={(e) => {
-            if (!isHandsFree) {
-              e.preventDefault();
-              unlockRemoteAudio();
-              setIsHoldingMic(true);
-            }
-          }}
-          onTouchEnd={() => !isHandsFree && setIsHoldingMic(false)}
-          onTouchCancel={() => !isHandsFree && setIsHoldingMic(false)}
-          style={{
-            padding: '5px 11px',
-            borderRadius: '8px',
-            border: '1px solid rgba(242, 201, 76, 0.45)',
-            background: isTransmitting ? '#16a34a' : '#1e293b',
-            color: '#f8fafc',
-            fontSize: '12px',
-            fontWeight: 700,
-            cursor: isHandsFree ? 'default' : 'pointer',
-            userSelect: 'none',
-          }}
-        >
-          
-      {isTransmitting ? '🎙️ Speaking...' : '🎙️ Hold to Talk'}
-    </button>
+      <button
+        type="button"
+        disabled={isHandsFree}
+        onMouseDown={() => {
+          if (!isHandsFree) {
+            unlockRemoteAudio();
+            setIsHoldingMic(true);
+          }
+        }}
+        onMouseUp={() => !isHandsFree && setIsHoldingMic(false)}
+        onMouseLeave={() => !isHandsFree && setIsHoldingMic(false)}
+        onTouchStart={(e) => {
+          if (!isHandsFree) {
+            e.preventDefault();
+            unlockRemoteAudio();
+            setIsHoldingMic(true);
+          }
+        }}
+        onTouchEnd={() => !isHandsFree && setIsHoldingMic(false)}
+        onTouchCancel={() => !isHandsFree && setIsHoldingMic(false)}
+        style={{
+          padding: '5px 11px',
+          borderRadius: '8px',
+          border: '1px solid rgba(242, 201, 76, 0.45)',
+          background: isTransmitting ? '#16a34a' : '#1e293b',
+          color: '#f8fafc',
+          fontSize: '12px',
+          fontWeight: 700,
+          cursor: isHandsFree ? 'default' : 'pointer',
+          userSelect: 'none',
+        }}
+      >
+        {isTransmitting ? '🎙️ Speaking...' : '🎙️ Hold to Talk'}
+      </button>
 
-    {activeSpeakerName && (
-      <span style={{ color: '#f2c94c', fontSize: '11px', fontWeight: 700, lineHeight: 1.1 }}>
-        🎙️ {String(activeSpeakerName).slice(0, 5)}
-      </span>
-    )}
-  </div>
+      <label
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '4px',
+          fontSize: '12px',
+          color: '#e2e8f0',
+          cursor: 'pointer',
+          userSelect: 'none',
+        }}
+      >
+        <input
+          type="checkbox"
+          checked={isHandsFree}
+          onChange={(e) => {
+            unlockRemoteAudio();
+            setIsHandsFree(e.target.checked);
+            if (e.target.checked) setIsHoldingMic(false);
+          }}
+        />
+        <span>Hands-Free</span>
+      </label>
 
       <button
         type="button"

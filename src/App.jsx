@@ -59,6 +59,61 @@ const FOUNDER_PI_USERNAME = 'Bilalrehmanbajwa';
 const FOUNDER_PLAYER_ID = 'pioneer_8462_eu69uysf';
 const FOUNDER_DEFAULT_CHIPS = 100_000_000_000;
 const VIDEO_REWARD_CHIPS = 2000;
+const SESSION_CACHE_KEY = 'teen_patti_persistent_session_v1';
+
+function readCachedSession(fallbackGuest) {
+  try {
+    const raw = window.localStorage.getItem(SESSION_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        return {
+          playerId: String(parsed.playerId || fallbackGuest.playerId),
+          pioneerName: String(parsed.pioneerName || fallbackGuest.username || 'PiUser'),
+          isPiVerified: Boolean(parsed.isPiVerified),
+          chipsBalance: Number.isFinite(Number(parsed.chipsBalance))
+            ? Number(parsed.chipsBalance)
+            : STARTING_CHIPS,
+          handsPlayed: Number(parsed.handsPlayed || 0),
+          handsWon: Number(parsed.handsWon || 0),
+          soundEnabled: parsed.soundEnabled !== false,
+          hideBalance: false,
+        };
+      }
+    }
+  } catch (_err) {
+    // Ignore storage errors
+  }
+  return {
+    playerId: fallbackGuest.playerId,
+    pioneerName: fallbackGuest.username || 'PiUser',
+    isPiVerified: false,
+    chipsBalance: STARTING_CHIPS,
+    handsPlayed: 0,
+    handsWon: 0,
+    soundEnabled: true,
+    hideBalance: false,
+  };
+}
+
+function writeCachedSession(nextProfile) {
+  try {
+    window.localStorage.setItem(
+      SESSION_CACHE_KEY,
+      JSON.stringify({
+        playerId: nextProfile.playerId,
+        pioneerName: nextProfile.pioneerName,
+        isPiVerified: Boolean(nextProfile.isPiVerified),
+        chipsBalance: Number(nextProfile.chipsBalance ?? STARTING_CHIPS),
+        handsPlayed: Number(nextProfile.handsPlayed || 0),
+        handsWon: Number(nextProfile.handsWon || 0),
+        soundEnabled: nextProfile.soundEnabled !== false,
+      })
+    );
+  } catch (_err) {
+    // Ignore storage errors
+  }
+}
 
 export function formatVisiblePiUsername(rawName) {
   const clean = String(rawName || '').trim().replace(/^@/, '');
@@ -149,20 +204,16 @@ export default function App() {
   }
 
   const guest = useRef(getOrCreateGuestIdentity()).current;
+  const initialSession = useRef(readCachedSession(guest)).current;
 
   const [screen, setScreen] = useState('LOBBY');
   const [profile, setProfile] = useState({
-    playerId: guest.playerId,
-    pioneerName: guest.username || 'PiUser',
-    isPiVerified: false,
-    chipsBalance: STARTING_CHIPS,
-    handsPlayed: 0,
-    handsWon: 0,
-    soundEnabled: true,
-    hideBalance: false,
+    ...initialSession,
     adHistory: [],
   });
-  const [piStatusMessage, setPiStatusMessage] = useState(guest.environmentLabel || 'Pi Wallet Not Connected');
+  const [piStatusMessage, setPiStatusMessage] = useState(
+    initialSession.isPiVerified ? 'Pi Wallet Connected' : (guest.environmentLabel || 'Pi Wallet Not Connected')
+  );
   const [isPiConnecting, setIsPiConnecting] = useState(false);
 
   const [selectedMode, setSelectedMode] = useState(GAME_MODES.VS_AUTO_BOT);
@@ -192,6 +243,12 @@ export default function App() {
   const onlineSeatsUnsubRef = useRef(null);
   const latestRoomRef = useRef(null);
   const latestSeatsRef = useRef([]);
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
+
+  useEffect(() => {
+    writeCachedSession(profile);
+  }, [profile]);
 
   const syncVerifiedPiUser = async (piResult) => {
     const cleanName = String(piResult?.username || '').trim().replace(/^@/, '');
@@ -199,7 +256,9 @@ export default function App() {
       return false;
     }
 
-    const stableId = piResult.uid || profile.playerId || guest.playerId;
+    const previousId = profileRef.current.playerId;
+    const previousChips = Number(profileRef.current.chipsBalance ?? STARTING_CHIPS);
+    const stableId = piResult.uid || previousId || guest.playerId;
     const isFounder =
       cleanName.toLowerCase() === FOUNDER_PI_USERNAME.toLowerCase() ||
       stableId === FOUNDER_PLAYER_ID;
@@ -210,12 +269,16 @@ export default function App() {
       // Offline fallback
     }
 
+    const preservedChips = isFounder
+      ? Math.max(previousChips, FOUNDER_DEFAULT_CHIPS)
+      : previousChips;
+
     setProfile((prev) => ({
       ...prev,
       playerId: stableId,
       pioneerName: cleanName,
       isPiVerified: true,
-      chipsBalance: isFounder ? Math.max(prev.chipsBalance, FOUNDER_DEFAULT_CHIPS) : prev.chipsBalance,
+      chipsBalance: preservedChips,
     }));
     setPiStatusMessage(piResult.environmentLabel || 'Pi Wallet Connected');
     setCloudMessage(null);
@@ -225,6 +288,9 @@ export default function App() {
       username: cleanName,
       usernameLocked: true,
       piVerified: true,
+      ...(previousId !== stableId && preservedChips !== STARTING_CHIPS
+        ? { chipsBalance: preservedChips }
+        : {}),
     }).catch(() => {});
 
     return true;
@@ -269,7 +335,6 @@ export default function App() {
             handsPlayed: Number(doc.handsPlayed || 0),
             handsWon: Number(doc.handsWon || 0),
             soundEnabled: doc.soundEnabled !== false,
-            hideBalance: Boolean(doc.hideBalance),
             adHistory: Array.isArray(doc.adHistory) ? doc.adHistory : [],
           }));
         },
@@ -292,7 +357,7 @@ export default function App() {
           await syncVerifiedPiUser(piResult);
         }
       } catch (_err) {
-        // Do not block lobby if Pi auth fails on initial load; user can tap Connect Pi Wallet
+        // Keep cached session balance intact if Pi auth is unavailable
       }
     })();
     return () => {

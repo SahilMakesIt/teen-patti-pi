@@ -1251,7 +1251,11 @@ export default function App() {
             tableState={tableState}
             currentUserId={profile.playerId}
             soundEnabled={profile.soundEnabled}
-            hideBalance={profile.hideBalance}
+            hideBalance={Boolean(
+  tableState.players.find(
+    (p) => p.id === (tableState.mode?.isOnline ? profile.playerId : tableState.players[0]?.id)
+  )?.hideBalance
+)}
             onToggleHideBalance={handleToggleHideBalance}
             dealtStage={dealtStage}
             turnTimerProgress={turnTimerProgress}

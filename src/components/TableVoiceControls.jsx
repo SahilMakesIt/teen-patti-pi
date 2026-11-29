@@ -55,6 +55,7 @@ export default function TableVoiceControls({
   isVoiceMutedByListener,
   onToggleListenerMute,
   onSpeakingChange,
+  activeSpeakerName = '',
 }) {
   const [isHandsFree, setIsHandsFree] = useState(false);
   const [isHoldingMic, setIsHoldingMic] = useState(false);

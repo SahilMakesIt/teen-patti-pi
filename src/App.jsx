@@ -1225,7 +1225,7 @@ export default function App() {
                 </div>
               </div>
             )}
-          </div>
+      
 
           <div className="sticky-bottom-bar">
             <button

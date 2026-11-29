@@ -358,7 +358,13 @@ export default function App() {
     if (!piResult?.isPiAuthenticated || !cleanName) {
       return false;
     }
-
+    
+const knownUidBalance = getSavedBalanceForId(stableId);
+const baseChips = knownUidBalance !== null ? knownUidBalance : previousChips;
+const preservedChips = isFounder
+  ? Math.max(baseChips, FOUNDER_DEFAULT_CHIPS)
+  : baseChips;
+    
     const previousId = profileRef.current.playerId;
     const previousChips = Number(profileRef.current.chipsBalance ?? STARTING_CHIPS);
     const stableId = piResult.uid || previousId || guest.playerId;

@@ -187,6 +187,8 @@ function mapRoomAndSeatsToTable(room, seats, fallbackMode) {
     lastActionLabel: doc.lastActionLabel || null,
     isPiVerified: Boolean(doc.piVerified),
     hideBalance: Boolean(doc.hideBalance),
+    isSpeaking: Boolean(doc.isSpeaking),
+    isVoiceMuted: Boolean(doc.isVoiceMuted),
   }));
 
   let phase = TABLE_PHASE.BETTING;

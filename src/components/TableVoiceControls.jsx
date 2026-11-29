@@ -362,40 +362,48 @@ export default function TableVoiceControls({
         borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
       }}
     >
-      <button
-        type="button"
-        disabled={isHandsFree}
-        onMouseDown={() => {
-          if (!isHandsFree) {
-            unlockRemoteAudio();
-            setIsHoldingMic(true);
-          }
-        }}
-        onMouseUp={() => !isHandsFree && setIsHoldingMic(false)}
-        onMouseLeave={() => !isHandsFree && setIsHoldingMic(false)}
-        onTouchStart={(e) => {
-          if (!isHandsFree) {
-            e.preventDefault();
-            unlockRemoteAudio();
-            setIsHoldingMic(true);
-          }
-        }}
-        onTouchEnd={() => !isHandsFree && setIsHoldingMic(false)}
-        onTouchCancel={() => !isHandsFree && setIsHoldingMic(false)}
-        style={{
-          padding: '5px 11px',
-          borderRadius: '8px',
-          border: '1px solid rgba(242, 201, 76, 0.45)',
-          background: isTransmitting ? '#16a34a' : '#1e293b',
-          color: '#f8fafc',
-          fontSize: '12px',
-          fontWeight: 700,
-          cursor: isHandsFree ? 'default' : 'pointer',
-          userSelect: 'none',
-        }}
-      >
-        {isTransmitting ? '🎙️ Speaking...' : '🎙️ Hold to Talk'}
-      </button>
+      <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}>
+        <button
+          type="button"
+          disabled={isHandsFree}
+          onMouseDown={() => {
+            if (!isHandsFree) {
+              unlockRemoteAudio();
+              setIsHoldingMic(true);
+            }
+          }}
+          onMouseUp={() => !isHandsFree && setIsHoldingMic(false)}
+          onMouseLeave={() => !isHandsFree && setIsHoldingMic(false)}
+          onTouchStart={(e) => {
+            if (!isHandsFree) {
+              e.preventDefault();
+              unlockRemoteAudio();
+              setIsHoldingMic(true);
+            }
+          }}
+          onTouchEnd={() => !isHandsFree && setIsHoldingMic(false)}
+          onTouchCancel={() => !isHandsFree && setIsHoldingMic(false)}
+          style={{
+            padding: '5px 11px',
+            borderRadius: '8px',
+            border: '1px solid rgba(242, 201, 76, 0.45)',
+            background: isTransmitting ? '#16a34a' : '#1e293b',
+            color: '#f8fafc',
+            fontSize: '12px',
+            fontWeight: 700,
+            cursor: isHandsFree ? 'default' : 'pointer',
+            userSelect: 'none',
+          }}
+        >
+          {isTransmitting ? '🎙️ Speaking...' : '🎙️ Hold to Talk'}
+        </button>
+
+        {activeSpeakerName && (
+          <span style={{ color: '#f2c94c', fontSize: '11px', fontWeight: 700, lineHeight: 1.1 }}>
+            🎙️ {String(activeSpeakerName).slice(0, 5)}
+          </span>
+        )}
+      </div>
 
       <label
         style={{

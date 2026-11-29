@@ -20,7 +20,7 @@ export const GAME_MODES = {
   },
   INVITE_FRIENDS: {
     id: 'INVITE_FRIENDS',
-    label: 'Invite Friends (Code)',
+    label: 'Join / Invite',
     subtitle: '6-digit private code',
     isOnline: true
   }

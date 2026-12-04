@@ -203,13 +203,19 @@ body,
   align-items: center;
   justify-content: center;
   text-align: center;
+  background: rgba(11, 16, 22, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  color: #F4F7FA;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 10px 14px;
   width: fit-content;
-  min-width: 110px;
+  min-width: fit-content;
   max-width: 100%;
-  padding: 10px 16px;
   white-space: nowrap;
   flex-shrink: 0;
-  line-height: 1.2;
 }
 
 .balance-card {

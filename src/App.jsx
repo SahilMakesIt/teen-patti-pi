@@ -162,7 +162,7 @@ function writeCachedSession(nextProfile) {
 }
 
 export function formatVisiblePiUsername(rawName) {
-  const clean = String(rawName || '').trim().replace(/^@/, '');
+  const clean = String(rawName || '').trim().replace(/^@/, '').slice(0, 16);
   return clean || generateRandomPioneerName();
 }
 
@@ -1120,7 +1120,7 @@ export default function App() {
                 <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
                   <input
                     type="text"
-                    maxLength={20}
+                    maxLength={16}
                     placeholder="New username"
                     value={customNameInput}
                     onChange={(e) => setCustomNameInput(e.target.value)}

@@ -183,8 +183,8 @@ function mapRoomAndSeatsToTable(room, seats, fallbackMode) {
   const mappedSeats = (seats || []).map((doc) => ({
     id: doc.userId,
     seatIndex: Number(doc.seatIndex || 0),
-    name: formatVisiblePiUsername(doc.displayName || doc.username || 'PiUser'),
-    fullName: doc.displayName || doc.username || 'PiUser',
+    name: formatVisiblePiUsername(doc.displayName || doc.username || doc.pioneerName || generateRandomPioneerName()),
+    fullName: doc.displayName || doc.username || doc.pioneerName || generateRandomPioneerName(),
     isBot: false,
     chips: Number(doc.chips || 0),
     cards: (doc.cards || []).map(decodeCardCode).filter(Boolean),

@@ -199,19 +199,17 @@ body,
 }
 
 .profile-chip-btn {
-  height: 40px;
-  padding: 0 10px;
-  border-radius: 12px;
-  border: 1px solid var(--border);
-  background: rgba(17, 24, 32, 0.9);
-  color: var(--text-primary);
-  font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  width: fit-content;
+  min-width: 110px;
+  max-width: 100%;
+  padding: 10px 16px;
   white-space: nowrap;
-  max-width: 150px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex-shrink: 0;
+  line-height: 1.2;
 }
 
 .balance-card {
@@ -222,7 +220,7 @@ body,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 12px;
   flex-shrink: 0;
 }
 

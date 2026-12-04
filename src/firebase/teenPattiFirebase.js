@@ -150,10 +150,19 @@ export async function updateUserProfileFields(playerId, fields, adminEvent = nul
   const docRef = doc(db, 'users', playerId);
   const updates = { updatedAt: serverTimestamp() };
   if (fields.pioneerName !== undefined) {
-    const clean = (fields.pioneerName || 'Pioneer_1').trim().slice(0, 30) || 'Pioneer_1';
+    const existingSnap = await getDoc(docRef);
+    const existingData = existingSnap.exists() ? existingSnap.data() : {};
+    if (existingData.nameChanged === true) {
+      throw new Error('Username can only be changed once and is now locked.');
+    }
+    const clean = String(fields.pioneerName || '').trim().replace(/^@/, '').slice(0, 24);
+    if (clean.length < 3) {
+      throw new Error('Username must be at least 3 characters.');
+    }
     updates.pioneerName = clean;
     updates.pioneerNameLower = clean.toLowerCase();
     updates.displayName = clean;
+    updates.nameChanged = true;
   }
   if (fields.piVerified !== undefined) updates.piVerified = Boolean(fields.piVerified);
   if (fields.chipsBalance !== undefined) updates.chipsBalance = Math.max(0, Math.floor(fields.chipsBalance));

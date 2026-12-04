@@ -70,18 +70,27 @@ if (typeof window !== 'undefined') {
     .catch(() => {});
 }
 
+export function generateRandomPioneerName() {
+  const randomDigits = Math.floor(1000 + Math.random() * 9000); // e.g. Pioneer4829
+  return `Pioneer${randomDigits}`;
+}
+
 export async function ensureUserProfile(playerId, displayName) {
   await ensureFirebaseAuth();
   const docRef = doc(db, 'users', playerId);
   const snap = await getDoc(docRef);
+
   if (!snap.exists()) {
-    const safeDisplay = (displayName || 'Pioneer_1').trim().slice(0, 40) || 'Pioneer_1';
-    const safePioneer = (displayName || 'Pioneer_1').trim().slice(0, 30) || 'Pioneer_1';
+    const fallbackName = generateRandomPioneerName();
+    const safeDisplay = (displayName || fallbackName).trim().slice(0, 40) || fallbackName;
+    const safePioneer = (displayName || fallbackName).trim().slice(0, 30) || fallbackName;
+
     await setDoc(docRef, {
       userId: playerId,
       displayName: safeDisplay,
       pioneerName: safePioneer,
       pioneerNameLower: safePioneer.toLowerCase(),
+      nameChanged: false,
       piVerified: false,
       chipsBalance: STARTING_CHIPS,
       handsPlayed: 0,
@@ -94,6 +103,19 @@ export async function ensureUserProfile(playerId, displayName) {
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp()
     });
+  } else {
+    // Backfill older accounts if displayName or nameChanged is missing
+    const existing = snap.data();
+    if (!existing.displayName || !existing.pioneerName || existing.nameChanged === undefined) {
+      const fixedName = existing.pioneerName || existing.displayName || generateRandomPioneerName();
+      await updateDoc(docRef, {
+        displayName: fixedName,
+        pioneerName: fixedName,
+        pioneerNameLower: fixedName.toLowerCase(),
+        nameChanged: existing.nameChanged ?? false,
+        updatedAt: serverTimestamp()
+      });
+    }
   }
 }
 

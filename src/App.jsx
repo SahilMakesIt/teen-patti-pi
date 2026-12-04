@@ -1080,15 +1080,15 @@ export default function App() {
                 <div className="hero-sub">Play Chips have zero monetary value. Entertainment only.</div>
               </div>
               <span className="profile-chip-btn" style={{ cursor: 'default' }}>
-                @{visibleUsername}
-              </span>
+             {visibleUsername}
+           </span>
             </div>
 
             <div className="balance-card">
           <div className="balance-left">
             <div className="chip-emblem">₹</div>
             <div style={{ minWidth: 0 }}>
-              <div className="balance-label">@{visibleUsername} • Cloud Play Chips</div>
+              <div className="balance-label">{visibleUsername} • Cloud Play Chips</div>
               <div className="balance-value">
                 {profile.chipsBalance.toLocaleString('en-US')}
               </div>

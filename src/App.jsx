@@ -406,7 +406,7 @@ export default function App() {
       active = false;
       if (unsubProfile) unsubProfile();
     };
-
+}, [profile.playerId, guest.playerId]);
   useEffect(() => {
     let active = true;
     (async () => {

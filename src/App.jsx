@@ -1079,7 +1079,18 @@ export default function App() {
                 <div className="hero-kicker">CLASSIC 3-CARD TEEN PATTI</div>
                 <div className="hero-sub">Play Chips have zero monetary value. Entertainment only.</div>
               </div>
-              <span className="profile-chip-btn" style={{ cursor: 'default' }}>
+              <span
+                className="profile-chip-btn"
+                style={{
+                  cursor: 'default',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: 'fit-content',
+                  whiteSpace: 'nowrap',
+                  padding: '10px 16px'
+                }}
+              >
                 @{visibleUsername}
               </span>
             </div>

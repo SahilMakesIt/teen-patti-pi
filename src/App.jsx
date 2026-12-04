@@ -111,6 +111,7 @@ function readCachedSession(fallbackGuest) {
         return {
           playerId: pid,
           pioneerName: pname,
+          nameChanged: Boolean(parsed.nameChanged),
           isPiVerified: Boolean(parsed.isPiVerified),
           chipsBalance: resolvedChips,
           handsPlayed: Number(parsed.handsPlayed || 0),
@@ -128,6 +129,7 @@ function readCachedSession(fallbackGuest) {
   return {
     playerId: fallbackGuest.playerId,
     pioneerName: generateRandomPioneerName(),
+    nameChanged: false,
     isPiVerified: false,
     chipsBalance: guestSaved !== null ? guestSaved : STARTING_CHIPS,
     handsPlayed: 0,
@@ -145,6 +147,7 @@ function writeCachedSession(nextProfile) {
       JSON.stringify({
         playerId: nextProfile.playerId,
         pioneerName: nextProfile.pioneerName,
+        nameChanged: Boolean(nextProfile.nameChanged),
         isPiVerified: Boolean(nextProfile.isPiVerified),
         chipsBalance: Number(nextProfile.chipsBalance ?? STARTING_CHIPS),
         handsPlayed: Number(nextProfile.handsPlayed || 0),
@@ -292,6 +295,38 @@ export default function App() {
     initialSession.isPiVerified ? 'Pi Wallet Connected' : (guest.environmentLabel || 'Pi Wallet Not Connected')
   );
   const [isPiConnecting, setIsPiConnecting] = useState(false);
+  const [isEditingName, setIsEditingName] = useState(false);
+  const [customNameInput, setCustomNameInput] = useState('');
+  const [isSavingName, setIsSavingName] = useState(false);
+
+  const handleSaveCustomUsername = async () => {
+    if (profile.nameChanged || isSavingName) return;
+    const clean = customNameInput.trim().replace(/^@/, '').replace(/[^a-zA-Z0-9_]/g, '').slice(0, 20);
+    if (clean.length < 3) {
+      setCloudMessage('Username must be 3–20 letters, numbers, or underscores.');
+      return;
+    }
+    if (clean.toLowerCase() === String(profile.pioneerName || '').toLowerCase()) {
+      setIsEditingName(false);
+      return;
+    }
+
+    setIsSavingName(true);
+    setCloudMessage(null);
+    try {
+      await updateUserProfileFields(profile.playerId, { pioneerName: clean });
+      setProfile((prev) => ({
+        ...prev,
+        pioneerName: clean,
+        nameChanged: true,
+      }));
+      setIsEditingName(false);
+    } catch (err) {
+      setCloudMessage(err?.message || 'Could not update username.');
+    } finally {
+      setIsSavingName(false);
+    }
+  };
 
   const [selectedMode, setSelectedMode] = useState(GAME_MODES.VS_AUTO_BOT);
   const [playerCount, setPlayerCount] = useState(3);
@@ -391,6 +426,7 @@ export default function App() {
             ...prev,
             playerId: activePlayerId,
             pioneerName: prev.pioneerName || storedName || generateRandomPioneerName(),
+            nameChanged: Boolean(doc.nameChanged ?? prev.nameChanged),
             chipsBalance: effectiveChips,
             handsPlayed: Number(doc.handsPlayed || 0),
             handsWon: Number(doc.handsWon || 0),
@@ -1079,9 +1115,52 @@ export default function App() {
                 <div className="hero-kicker">CLASSIC 3-CARD TEEN PATTI</div>
                 <div className="hero-sub">Play Chips have zero monetary value. Entertainment only.</div>
               </div>
-              <span className="profile-chip-btn" style={{ cursor: 'default' }}>
-             {visibleUsername}
-           </span>
+
+              {!profile.nameChanged && isEditingName ? (
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                  <input
+                    type="text"
+                    maxLength={20}
+                    placeholder="New username"
+                    value={customNameInput}
+                    onChange={(e) => setCustomNameInput(e.target.value)}
+                    style={{
+                      width: '125px',
+                      padding: '8px 10px',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(242, 201, 76, 0.5)',
+                      background: 'rgba(11, 16, 22, 0.95)',
+                      color: '#F4F7FA',
+                      fontSize: '12px',
+                      fontWeight: 700
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="profile-chip-btn"
+                    disabled={isSavingName}
+                    onClick={handleSaveCustomUsername}
+                    style={{ cursor: 'pointer', borderColor: 'rgba(16, 185, 129, 0.6)', color: '#10B981' }}
+                  >
+                    {isSavingName ? '...' : 'Save'}
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="profile-chip-btn"
+                  disabled={profile.nameChanged}
+                  title={profile.nameChanged ? 'Username locked' : 'Tap to customize username once'}
+                  onClick={() => {
+                    if (profile.nameChanged) return;
+                    setCustomNameInput(visibleUsername);
+                    setIsEditingName(true);
+                  }}
+                  style={{ cursor: profile.nameChanged ? 'default' : 'pointer' }}
+                >
+                  {visibleUsername}{!profile.nameChanged ? ' ✎' : ''}
+                </button>
+              )}
             </div>
 
             <div className="balance-card">

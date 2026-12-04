@@ -1075,22 +1075,11 @@ export default function App() {
             {cloudMessage && <div className="error-banner">{cloudMessage}</div>}
 
             <div className="hero-banner">
-              <div>
+              <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="hero-kicker">CLASSIC 3-CARD TEEN PATTI</div>
                 <div className="hero-sub">Play Chips have zero monetary value. Entertainment only.</div>
               </div>
-              <span
-                className="profile-chip-btn"
-                style={{
-                  cursor: 'default',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: 'fit-content',
-                  whiteSpace: 'nowrap',
-                  padding: '10px 16px'
-                }}
-              >
+              <span className="profile-chip-btn" style={{ cursor: 'default' }}>
                 @{visibleUsername}
               </span>
             </div>

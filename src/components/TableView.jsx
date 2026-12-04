@@ -94,10 +94,34 @@ function SeatBadge({
   {isDealer && <span className="dealer-chip">D</span>}
 </div>
       
-      <div className="seat-chips">
-  {isMasked
-    ? 'Hidden'
-    : `${seat.chips.toLocaleString('en-US')}${isHero && heroHideBalance ? ' (Hidden to others)' : ''}`}
+      <div
+  className="seat-chips"
+  style={{
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    lineHeight: 1.15
+  }}
+>
+  {isMasked ? (
+    <span>Hidden</span>
+  ) : (
+    <>
+      <span>{seat.chips.toLocaleString('en-US')}</span>
+      {isHero && heroHideBalance && (
+        <span
+          style={{
+            fontSize: '9px',
+            fontWeight: 600,
+            color: 'var(--text-secondary)',
+            whiteSpace: 'nowrap'
+          }}
+        >
+          (Hidden to others)
+        </span>
+      )}
+    </>
+  )}
 </div>
       {seat.cards && seat.cards.length > 0 && (
         <div className="seat-cards-row">

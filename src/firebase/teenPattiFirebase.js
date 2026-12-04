@@ -155,7 +155,7 @@ export async function updateUserProfileFields(playerId, fields, adminEvent = nul
     if (existingData.nameChanged === true) {
       throw new Error('Username can only be changed once and is now locked.');
     }
-    const clean = String(fields.pioneerName || '').trim().replace(/^@/, '').slice(0, 24);
+    const clean = String(fields.pioneerName || '').trim().replace(/^@/, '').slice(0, 16);
     if (clean.length < 3) {
       throw new Error('Username must be at least 3 characters.');
     }

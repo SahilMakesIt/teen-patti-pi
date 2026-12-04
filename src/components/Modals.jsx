@@ -132,21 +132,44 @@ export function RefillChipsModal({
           </button>
         </div>
 
-        <div className="store-box emerald-border">
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontWeight: 700 }}>
-            <span style={{ color: 'var(--emerald)' }}>Free Ad Reward (+2,000 Chips)</span>
-            <span style={{ color: 'var(--text-secondary)' }}>Unlimited</span>
-          </div>
-          <button
-            type="button"
-            disabled={busy}
-            className="dock-btn call"
-            onClick={onWatchVideoAd}
-          >
-            <PlayCircle size={18} />
-            {adButtonLabel}
-          </button>
-        </div>
+        {(() => {
+          const AD_LIMIT = 10;
+          const AD_WINDOW_MS = 24 * 60 * 60 * 1000;
+          const AD_KEY = 'pi_rewarded_ad_timestamps';
+          const now = Date.now();
+          const recentAds = JSON.parse(localStorage.getItem(AD_KEY) || '[]').filter(
+            (ts) => now - ts < AD_WINDOW_MS
+          );
+          const remainingAds = Math.max(0, AD_LIMIT - recentAds.length);
+          const limitReached = remainingAds === 0;
+
+          const handleWatchAdClick = async () => {
+            if (busy || limitReached) return;
+            await onWatchVideoAd();
+            const updated = [...recentAds, Date.now()];
+            localStorage.setItem(AD_KEY, JSON.stringify(updated));
+          };
+
+          return (
+            <div className="store-box emerald-border">
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontWeight: 700 }}>
+                <span style={{ color: 'var(--emerald)' }}>Free Ad Reward (+2,000 Chips)</span>
+                <span style={{ color: 'var(--text-secondary)' }}>
+                  {remainingAds} / 10 (24 hours)
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={busy || limitReached}
+                className="dock-btn call"
+                onClick={handleWatchAdClick}
+              >
+                <PlayCircle size={18} />
+                {limitReached ? 'Limit Reached (10 / 24 hours)' : adButtonLabel}
+              </button>
+            </div>
+          );
+        })()}
 
         {onGiftChips && (
           <form onSubmit={handleGiftSubmit} className="store-box" style={{ border: '1px solid rgba(242, 201, 76, 0.35)' }}>

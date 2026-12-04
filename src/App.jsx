@@ -303,7 +303,7 @@ export default function App() {
     if (profile.nameChanged || isSavingName) return;
     const clean = customNameInput.trim().replace(/^@/, '').replace(/[^a-zA-Z0-9_]/g, '').slice(0, 16);
     if (clean.length < 3) {
-      setCloudMessage('Username must be 3–20 letters, numbers, or underscores.');
+      setCloudMessage('Username must be 3–16 letters, numbers, or underscores.');
       return;
     }
     if (clean.toLowerCase() === String(profile.pioneerName || '').toLowerCase()) {

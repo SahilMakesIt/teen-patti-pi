@@ -301,7 +301,7 @@ export default function App() {
 
   const handleSaveCustomUsername = async () => {
     if (profile.nameChanged || isSavingName) return;
-    const clean = customNameInput.trim().replace(/^@/, '').replace(/[^a-zA-Z0-9_]/g, '').slice(0, 20);
+    const clean = customNameInput.trim().replace(/^@/, '').replace(/[^a-zA-Z0-9_]/g, '').slice(0, 16);
     if (clean.length < 3) {
       setCloudMessage('Username must be 3–20 letters, numbers, or underscores.');
       return;

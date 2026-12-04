@@ -86,6 +86,11 @@ function saveBalanceForId(playerId, chipsBalance) {
   }
 }
 
+function generateRandomPioneerName() {
+  const randomDigits = Math.floor(1000 + Math.random() * 9000);
+  return `Pioneer${randomDigits}`;
+}
+
 function readCachedSession(fallbackGuest) {
   try {
     const raw = window.localStorage.getItem(SESSION_CACHE_KEY);
@@ -93,7 +98,7 @@ function readCachedSession(fallbackGuest) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') {
         const pid = String(parsed.playerId || fallbackGuest.playerId);
-        const pname = String(parsed.pioneerName || fallbackGuest.username || 'PiUser');
+        const pname = String(parsed.pioneerName || generateRandomPioneerName());
         const mapChips = getSavedBalanceForId(pid);
         const parsedChips = Number(parsed.chipsBalance);
         const resolvedChips =
@@ -122,7 +127,7 @@ function readCachedSession(fallbackGuest) {
   const guestSaved = getSavedBalanceForId(fallbackGuest.playerId);
   return {
     playerId: fallbackGuest.playerId,
-    pioneerName: fallbackGuest.username || 'PiUser',
+    pioneerName: generateRandomPioneerName(),
     isPiVerified: false,
     chipsBalance: guestSaved !== null ? guestSaved : STARTING_CHIPS,
     handsPlayed: 0,
@@ -155,9 +160,7 @@ function writeCachedSession(nextProfile) {
 
 export function formatVisiblePiUsername(rawName) {
   const clean = String(rawName || '').trim().replace(/^@/, '');
-  if (!clean) return 'PiUse****';
-  if (clean.length <= 5) return clean;
-  return `${clean.slice(0, 5)}****`;
+  return clean || generateRandomPioneerName();
 }
 
 function generateSixDigitInviteCode() {
@@ -325,45 +328,39 @@ export default function App() {
   }, [profile]);
 
   const syncVerifiedPiUser = async (piResult) => {
-    const cleanName = String(piResult?.username || '').trim().replace(/^@/, '');
-    if (!piResult?.isPiAuthenticated || !cleanName) {
+    if (!piResult?.isPiAuthenticated) {
       return false;
     }
 
     const previousId = profileRef.current.playerId;
     const previousChips = Number(profileRef.current.chipsBalance ?? STARTING_CHIPS);
+    const fixedName = String(profileRef.current.pioneerName || '').trim() || generateRandomPioneerName();
     const stableId = piResult.uid || previousId || guest.playerId;
-    const isFounder =
-      cleanName.toLowerCase() === FOUNDER_PI_USERNAME.toLowerCase() ||
-      stableId === FOUNDER_PLAYER_ID;
 
     try {
-      await ensureUserProfile(stableId, cleanName);
+      await ensureUserProfile(stableId, fixedName);
     } catch (_err) {
       // Offline fallback
     }
 
     const knownUidBalance = getSavedBalanceForId(stableId);
     const baseChips = knownUidBalance !== null ? knownUidBalance : previousChips;
-    const preservedChips = baseChips;
 
     setProfile((prev) => ({
       ...prev,
       playerId: stableId,
-      pioneerName: cleanName,
+      pioneerName: prev.pioneerName || fixedName,
       isPiVerified: true,
-      chipsBalance: preservedChips,
+      chipsBalance: baseChips,
     }));
     setPiStatusMessage(piResult.environmentLabel || 'Pi Wallet Connected');
     setCloudMessage(null);
 
     updateUserProfileFields(stableId, {
-      pioneerName: cleanName,
-      username: cleanName,
-      usernameLocked: true,
+      pioneerName: fixedName,
       piVerified: true,
-      ...(previousId !== stableId && preservedChips !== STARTING_CHIPS
-        ? { chipsBalance: preservedChips }
+      ...(previousId !== stableId && baseChips !== STARTING_CHIPS
+        ? { chipsBalance: baseChips }
         : {}),
     }).catch(() => {});
 
@@ -377,7 +374,7 @@ export default function App() {
 
     (async () => {
       try {
-        await ensureUserProfile(activePlayerId, profile.pioneerName || guest.username || 'PiUser');
+        await ensureUserProfile(activePlayerId, profile.pioneerName || generateRandomPioneerName());
       } catch (_err) {
         // Offline fallback
       }
@@ -386,15 +383,14 @@ export default function App() {
         activePlayerId,
         (doc) => {
           if (!active || !doc) return;
-          const storedName = String(doc.username || doc.pioneerName || guest.username || 'PiUser').trim();
-          
+          const storedName = String(doc.pioneerName || doc.displayName || '').trim();
           const effectiveChips = Number(doc.chipsBalance ?? STARTING_CHIPS);
 
           soundEffects.enabled = doc.soundEnabled !== false;
           setProfile((prev) => ({
             ...prev,
             playerId: activePlayerId,
-            pioneerName: prev.isPiVerified ? prev.pioneerName : storedName,
+            pioneerName: prev.pioneerName || storedName || generateRandomPioneerName(),
             chipsBalance: effectiveChips,
             handsPlayed: Number(doc.handsPlayed || 0),
             handsWon: Number(doc.handsWon || 0),
@@ -410,7 +406,6 @@ export default function App() {
       active = false;
       if (unsubProfile) unsubProfile();
     };
-  }, [profile.playerId, guest.playerId, guest.username]);
 
   useEffect(() => {
     let active = true;

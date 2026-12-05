@@ -1094,7 +1094,7 @@ export default function App() {
     <div className="app-shell">
       {screen === 'LOBBY' ? (
         <>
-          <div className="lobby-scroll">
+          <div className="lobby-scroll" style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
             <div className="top-brand-row">
               <h1 className="brand-title">TEEN PATTI</h1>
               <div className="icon-actions">

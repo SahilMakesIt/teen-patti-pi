@@ -1208,7 +1208,7 @@ export default function App() {
               )}
             </div>
 
-            <div className="balance-card">
+            <div className="balance-card" style={{ marginBottom: 'auto' }}>
           <div className="balance-left">
             <div className="chip-emblem">₹</div>
             <div style={{ minWidth: 0 }}>

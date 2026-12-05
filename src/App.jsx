@@ -322,32 +322,7 @@ export default function App() {
     setCustomNameInput(clean);
     setIsConfirmingName(true);
   };
-  const [customNameInput, setCustomNameInput] = useState('');
-  const [isSavingName, setIsSavingName] = useState(false);
-const [isConfirmingName, setIsConfirmingName] = useState(false);
-
-  const handleOpenNameConfirm = () => {
-    if (profile.nameChanged || isSavingName) return;
-    const clean = customNameInput
-      .trim()
-      .replace(/^@/, '')
-      .replace(/[^a-zA-Z0-9_]/g, '')
-      .slice(0, 16);
-
-    if (clean.length < 3) {
-      setCloudMessage('Username must be 3–16 letters, numbers, or underscores.');
-      return;
-    }
-    if (clean.toLowerCase() === String(profile.pioneerName || '').toLowerCase()) {
-      setIsConfirmingName(false);
-      setIsEditingName(false);
-      return;
-    }
-
-    setCloudMessage(null);
-    setCustomNameInput(clean);
-    setIsConfirmingName(true);
-  };
+  
 
   const handleConfirmSaveUsername = async () => {
     if (profile.nameChanged || isSavingName) return;
@@ -1242,7 +1217,7 @@ const [isConfirmingName, setIsConfirmingName] = useState(false);
                 {profile.chipsBalance.toLocaleString('en-US')}
               </div>
             </div>
-          </div>
+
           <div className="balance-right" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <div className="won-badge">
                   {profile.handsWon}/{profile.handsPlayed} Won
@@ -1451,6 +1426,24 @@ const [isConfirmingName, setIsConfirmingName] = useState(false);
             if (!isAdRunning && !isPiPayBusy) setIsRefillOpen(false);
           }}
         />
+      )}
+
+      {/* 👇 PASTE YOUR CONFIRMATION POPUP BLOCK RIGHT HERE 👇 */}
+      {!profile.nameChanged && isConfirmingName && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 60,
+            background: 'rgba(0, 0, 0, 0.72)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+          }}
+        >
+          ...
+        </div>
       )}
     </div>
   );

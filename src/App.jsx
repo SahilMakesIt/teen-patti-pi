@@ -1428,7 +1428,6 @@ export default function App() {
         />
       )}
 
-      {/* 👇 PASTE YOUR CONFIRMATION POPUP BLOCK RIGHT HERE 👇 */}
       {!profile.nameChanged && isConfirmingName && (
         <div
           style={{
@@ -1442,9 +1441,68 @@ export default function App() {
             padding: '16px',
           }}
         >
-          ...
+          <div
+            style={{
+              width: '100%',
+              maxWidth: '350px',
+              background: '#111820',
+              border: '1px solid rgba(242, 201, 76, 0.35)',
+              borderRadius: '16px',
+              padding: '18px',
+              color: '#F4F7FA',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '12px',
+            }}
+          >
+            <div style={{ fontSize: '15px', fontWeight: 800, color: '#F2C94C' }}>
+              Confirm Username Change
+            </div>
+            <div style={{ fontSize: '12.5px', lineHeight: 1.45, color: '#CBD5E1' }}>
+              Username change is allowed <strong>only once</strong>. Set your username to <strong>{customNameInput}</strong>?
+            </div>
+            <div style={{ display: 'flex', gap: '10px', marginTop: '4px' }}>
+              <button
+                type="button"
+                disabled={isSavingName}
+                onClick={() => {
+                  setIsConfirmingName(false);
+                  setIsEditingName(false);
+                  setCloudMessage(null);
+                }}
+                style={{
+                  flex: 1,
+                  padding: '10px 12px',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(255, 255, 255, 0.16)',
+                  background: 'transparent',
+                  color: '#CBD5E1',
+                  fontWeight: 700,
+                  fontSize: '13px',
+                  cursor: 'pointer',
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isSavingName}
+                onClick={handleConfirmSaveUsername}
+                style={{
+                  flex: 1,
+                  padding: '10px 12px',
+                  borderRadius: '10px',
+                  border: 'none',
+                  background: '#F2C94C',
+                  color: '#0B1016',
+                  fontWeight: 800,
+                  fontSize: '13px',
+                  cursor: 'pointer',
+                }}
+              >
+                {isSavingName ? 'Saving...' : 'Yes'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
-    </div>
-  );
-}
